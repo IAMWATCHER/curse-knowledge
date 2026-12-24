@@ -52,17 +52,46 @@
   };
 
   if (host) {
-    const showFallback = () => {
+    /**
+     * Not every visitor gets WebGL: hardware acceleration switched off,
+     * a blocklisted GPU driver, a locked-down machine, a privacy browser.
+     * Those people used to see the string [ORBITAL_RENDER_UNAVAILABLE],
+     * which reads as a broken page. They now get a pre-rendered image of
+     * the same globe, and the real reason goes to the console.
+     */
+    const showFallback = (why) => {
+      console.warn('[CURSE_KNOWLEDGE] WebGL globe unavailable, showing static image:', why);
       host.innerHTML =
-        '<div class="w-full h-full flex items-center justify-center text-ink3 text-xs font-mono tracking-widest">[ORBITAL_RENDER_UNAVAILABLE]</div>';
+        '<img src="/textures/earth-static.webp" width="350" height="350" ' +
+        'alt="The Earth seen from space, the Americas and Africa visible beneath cloud cover" ' +
+        'class="w-full h-full object-contain select-none" draggable="false" loading="lazy" decoding="async" />';
+    };
+
+    /**
+     * Check for WebGL before importing three.js. On a machine that cannot
+     * render it, this avoids downloading ~716 KB of engine to then throw it
+     * away — and those are exactly the machines least able to afford it.
+     */
+    const hasWebGL = () => {
+      try {
+        const c = document.createElement('canvas');
+        return !!(c.getContext('webgl2') || c.getContext('webgl'));
+      } catch (e) {
+        return false;
+      }
     };
 
     const init = async () => {
+      if (!hasWebGL()) {
+        showFallback('no WebGL context available');
+        return;
+      }
+
       let THREE: typeof import('three');
       try {
         THREE = await import('three');
-      } catch {
-        showFallback();
+      } catch (err) {
+        showFallback(err);
         return;
       }
 
@@ -72,8 +101,8 @@
       let renderer: import('three').WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      } catch {
-        showFallback();
+      } catch (err) {
+        showFallback(err);
         return;
       }
 
