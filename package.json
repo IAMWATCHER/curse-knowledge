@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist && node scripts/gen-headers.mjs",
+    "build": "node scripts/gen-slugs.mjs && astro build && pagefind --site dist && node scripts/gen-headers.mjs",
     "preview": "astro preview",
-    "check": "astro check",
+    "check": "tsc -p worker/tsconfig.json",
     "new-post": "node scripts/new-post.mjs"
   },
   "dependencies": {
@@ -24,12 +24,14 @@
     "three": "^0.184.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/vite": "^4.2.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "pagefind": "^1.6.0",
     "sharp": "^0.34.4",
     "tailwindcss": "^4.2.4",
+    "typescript": "^5.9.3",
     "wrangler": "^4.177.0"
   }
 }

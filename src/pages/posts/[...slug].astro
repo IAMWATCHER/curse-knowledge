@@ -4,6 +4,7 @@ import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
+import ReactionBar from '../../components/ReactionBar.astro';
 import { SITE } from '../../config/site';
 import {
   getPublishedPosts,
@@ -174,6 +175,8 @@ const breadcrumbs = {
       )
     }
   </article>
+
+  <ReactionBar slug={post.id} />
 
   {
     related.length > 0 && (

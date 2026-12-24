@@ -1,0 +1,148 @@
+---
+/**
+ * Private feedback form.
+ *
+ * Submissions go to the operator only and are never rendered anywhere on the
+ * site. That is what keeps this from being user-generated content in the sense
+ * the IT Rules care about: there is no public surface for anyone to post to,
+ * so there is nothing to moderate and no takedown exposure from a stranger's
+ * words appearing under this domain.
+ *
+ * The form collects the message and nothing else — no name, no email. A
+ * contact field would be useless anyway, because replying needs either a paid
+ * Workers plan or a verified sending domain, and the site has neither yet.
+ * When a custom domain lands, an optional reply-to field can be added here and
+ * a column added to the feedback table.
+ *
+ * Submits as JSON rather than a classic form POST on purpose: the API accepts
+ * only application/json, which means an attacker cannot drive it with a plain
+ * cross-site <form> (those cannot set that content type). The Origin check is
+ * the real defence, but this removes the class of attack entirely.
+ */
+interface Props {
+  /** Post this refers to, when embedded on a post page. */
+  slug?: string;
+  heading?: string;
+}
+
+const { slug, heading = 'Send a message' } = Astro.props;
+---
+
+<section class="not-prose my-8" data-feedback-form data-slug={slug} data-pagefind-ignore>
+  <h2 class="text-xs font-mono uppercase tracking-[0.2em] text-ink3 mb-4">{heading}</h2>
+
+  <form class="flex flex-col gap-3" novalidate>
+    <label class="sr-only" for="ck-feedback-body">Your message</label>
+    <textarea
+      id="ck-feedback-body"
+      name="body"
+      rows="5"
+      minlength="10"
+      maxlength="4000"
+      required
+      placeholder="Corrections get priority. Include the URL and a source where you can."
+      class="w-full bg-transparent border border-edge/40 px-3 py-2.5 font-mono text-sm text-ink placeholder:text-ink3/70 focus:border-accent focus:outline-none resize-y"
+    ></textarea>
+
+    {/*
+      Honeypot. Positioned off-screen rather than display:none, because some
+      bots skip hidden inputs but almost all fill a visible-to-the-DOM text
+      field. Never shown to people, never focusable, never autofilled.
+    */}
+    <div class="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
+      <label for="ck-feedback-website">Leave this field empty</label>
+      <input id="ck-feedback-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <div class="flex items-center gap-4 flex-wrap">
+      <button
+        type="submit"
+        class="border border-edge/40 px-4 py-2 font-mono text-[11px] uppercase tracking-widest text-heading hover:border-accent hover:text-accent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+      >
+        Transmit
+      </button>
+      <p
+        data-feedback-status
+        class="text-[11px] font-mono uppercase tracking-widest text-ink3"
+        role="status"
+        aria-live="polite"
+      >
+      </p>
+    </div>
+
+    <p class="text-[11px] font-mono text-ink3/80">
+      Nothing identifying is stored — no email, no name, no IP address.
+    </p>
+  </form>
+
+  <noscript>
+    <p class="text-[11px] font-mono text-ink3">
+      This form needs JavaScript. See the Contact page for another route.
+    </p>
+  </noscript>
+</section>
+
+<script>
+  function initFeedbackForm(root: HTMLElement): void {
+    const form = root.querySelector('form');
+    const status = root.querySelector<HTMLElement>('[data-feedback-status]');
+    const textarea = root.querySelector<HTMLTextAreaElement>('textarea[name="body"]');
+    const honeypot = root.querySelector<HTMLInputElement>('input[name="website"]');
+    const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!form || !textarea || !submit) return;
+
+    const say = (message: string): void => {
+      if (status) status.textContent = message;
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const body = textarea.value.trim();
+      if (body.length < 10) {
+        say('Too short');
+        textarea.focus();
+        return;
+      }
+      if (body.length > 4000) {
+        say('Too long — 4000 characters max');
+        return;
+      }
+
+      submit.disabled = true;
+      say('Transmitting…');
+
+      const payload: Record<string, string> = { body };
+      if (root.dataset.slug) payload.slug = root.dataset.slug;
+      if (honeypot && honeypot.value) payload.website = honeypot.value;
+
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.ok) {
+          form.reset();
+          say('Received — thank you');
+          // Leave it disabled: a second identical send helps nobody and the
+          // rate limiter would reject it anyway.
+        } else if (res.status === 429) {
+          submit.disabled = false;
+          say('Rate limited — try again in a minute');
+        } else {
+          submit.disabled = false;
+          say('Could not send — try again later');
+        }
+      } catch {
+        submit.disabled = false;
+        say('Could not send — check your connection');
+      }
+    });
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-feedback-form]')) {
+    initFeedbackForm(root);
+  }
+</script>

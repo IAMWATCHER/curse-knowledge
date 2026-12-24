@@ -1,0 +1,181 @@
+---
+/**
+ * Per-post reaction bar.
+ *
+ * Deliberately NOT inside <article data-pagefind-body>, or every post would be
+ * indexed as containing the words "corroborated", "unsettling" and "disputed"
+ * and a search for any of them would return the whole archive.
+ *
+ * On dedup: one reaction per post per browser is enforced with localStorage,
+ * which is soft — clearing storage or opening a private window lets someone
+ * vote again. Enforcing it properly would mean storing a per-visitor
+ * identifier (a hashed IP, a cookie id), which is exactly the personal data
+ * this site has chosen not to hold. The server-side rate limit caps how fast
+ * anyone can abuse that, and for a reaction counter that is the right trade.
+ * These are a mood signal, not a ballot.
+ */
+import { REACTIONS } from '../config/reactions';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+---
+
+<section
+  class="max-w-3xl mx-auto px-4 sm:px-6 pb-16"
+  data-reaction-bar
+  data-slug={slug}
+  data-pagefind-ignore
+>
+  <h2 class="text-xs font-mono uppercase tracking-[0.2em] text-ink3 mb-4">Signal_Response</h2>
+
+  <div class="flex flex-col sm:flex-row gap-3" role="group" aria-label="React to this post">
+    {
+      REACTIONS.map((r) => (
+        <button
+          type="button"
+          data-kind={r.id}
+          class="reaction-btn group flex-1 flex items-center justify-between gap-3 border border-edge/40 px-4 py-3 font-mono text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span aria-hidden="true" class="text-accent text-sm shrink-0">
+              {r.glyph}
+            </span>
+            <span class="flex flex-col min-w-0">
+              <span class="text-[11px] uppercase tracking-widest text-heading">{r.label}</span>
+              <span class="text-[11px] text-ink3">{r.hint}</span>
+            </span>
+          </span>
+          <span data-count class="text-sm tabular-nums text-ink2 shrink-0">·</span>
+        </button>
+      ))
+    }
+  </div>
+
+  <p
+    data-reaction-status
+    class="mt-3 text-[11px] font-mono uppercase tracking-widest text-ink3 min-h-[1.2em]"
+    role="status"
+    aria-live="polite"
+  >
+  </p>
+</section>
+
+<style>
+  /* Chosen over Tailwind's disabled: variants so the locked state reads the
+     same in all three themes, where accent and ink swap roles. */
+  .reaction-btn:disabled {
+    cursor: default;
+  }
+  .reaction-btn[data-chosen] {
+    border-color: var(--t-accent);
+  }
+  .reaction-btn[data-chosen] [data-count] {
+    color: var(--t-accent);
+  }
+  .reaction-btn:disabled:not([data-chosen]) {
+    opacity: 0.45;
+  }
+</style>
+
+<script>
+  type Counts = Record<string, number>;
+
+  function initReactionBar(bar: HTMLElement): void {
+    const slug = bar.dataset.slug;
+    if (!slug) return;
+
+    const buttons = Array.from(bar.querySelectorAll<HTMLButtonElement>('button[data-kind]'));
+    const status = bar.querySelector<HTMLElement>('[data-reaction-status]');
+    const storageKey = `ck:reacted:${slug}`;
+
+    const say = (message: string): void => {
+      if (status) status.textContent = message;
+    };
+
+    const render = (counts: Counts): void => {
+      for (const button of buttons) {
+        const cell = button.querySelector<HTMLElement>('[data-count]');
+        const kind = button.dataset.kind;
+        if (cell && kind) cell.textContent = String(counts[kind] ?? 0);
+      }
+    };
+
+    const lock = (chosen: string): void => {
+      for (const button of buttons) {
+        button.disabled = true;
+        if (button.dataset.kind === chosen) button.setAttribute('data-chosen', '');
+      }
+    };
+
+    const unlock = (): void => {
+      for (const button of buttons) button.disabled = false;
+    };
+
+    // localStorage throws in some embedded and privacy-hardened contexts, and
+    // a reaction bar is never worth breaking a page over.
+    let previous: string | null = null;
+    try {
+      previous = localStorage.getItem(storageKey);
+    } catch {
+      previous = null;
+    }
+    if (previous) lock(previous);
+
+    void fetch(`/api/reactions?slug=${encodeURIComponent(slug)}`, {
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.ok) render(data.counts as Counts);
+      })
+      .catch(() => {
+        /* Counts simply stay as dots. */
+      });
+
+    for (const button of buttons) {
+      button.addEventListener('click', async () => {
+        const kind = button.dataset.kind;
+        if (!kind || button.disabled) return;
+
+        for (const b of buttons) b.disabled = true;
+        say('');
+
+        try {
+          const res = await fetch('/api/reactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug, kind }),
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) render(data.counts as Counts);
+            try {
+              localStorage.setItem(storageKey, kind);
+            } catch {
+              /* Dedup is best-effort. */
+            }
+            lock(kind);
+            say('Response logged');
+          } else if (res.status === 429) {
+            unlock();
+            say('Rate limited — try again shortly');
+          } else {
+            unlock();
+            say('Could not record that');
+          }
+        } catch {
+          unlock();
+          say('Could not record that');
+        }
+      });
+    }
+  }
+
+  for (const bar of document.querySelectorAll<HTMLElement>('[data-reaction-bar]')) {
+    initReactionBar(bar);
+  }
+</script>

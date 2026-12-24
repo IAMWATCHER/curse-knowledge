@@ -1,33 +1,61 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "curse-knowledge",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-24",
 
-  /**
-   * Static Assets. There is no "main" entry point yet, because right now the
-   * site is purely static — Workers serves dist/ straight from the edge and
-   * no Worker code runs, so these requests are free and unlimited rather than
-   * counting against the 100,000/day dynamic request allowance.
-   *
-   * When the admin API lands in Phase 3, this gains:
-   *   "main": "src/worker/index.ts",
-   *   "assets": { ..., "binding": "ASSETS", "run_worker_first": ["/api/*"] }
-   * so only /api/* wakes the Worker and page views stay free.
-   */
   "assets": {
     "directory": "./dist",
-
-    /**
-     * Astro emits /about/index.html for the route /about.
-     * "auto-trailing-slash" resolves both /about and /about/ to that file.
-     */
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
 
-    /** Serve our own styled 404 instead of Cloudflare's default. */
-    "not_found_handling": "404-page"
+    // THE MOST IMPORTANT LINE IN THIS FILE.
+    //
+    // Static asset requests on Workers are free and unlimited; Worker
+    // invocations are capped at 100,000 a day per account on the free plan.
+    // This array means only /api/* runs the script — every page, image,
+    // stylesheet and font is served straight from the asset layer and costs
+    // nothing.
+    //
+    // Setting this to `true` instead would invoke the Worker on EVERY request,
+    // turning roughly 60 free asset requests per page view into 60 billable
+    // invocations. Do not "simplify" it to a boolean.
+    "run_worker_first": ["/api/*"]
   },
 
-  "observability": {
-    "enabled": true
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "curse-knowledge",
+      // Replace with the id printed by: npx wrangler d1 create curse-knowledge
+      "database_id": "7a53c20f-2692-4d64-90e9-55069d89c678",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Rate limiting is included on the free plan with no separate charge. `period`
+  // accepts only 10 or 60 seconds. Namespace ids must be unique and stable:
+  // changing one resets its counters.
+  "ratelimits": [
+    {
+      "name": "REACT_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "FEEDBACK_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 3, "period": 60 }
+    }
+  ],
+
+  "vars": {
+    // Origins allowed to POST, comma separated. Add the custom domain here
+    // when it goes live, and keep the workers.dev entry until DNS has settled
+    // or writes will start failing for anyone still on the old hostname.
+    "SITE_ORIGIN": "https://curse-knowledge.curseknowledge.workers.dev"
   }
 }

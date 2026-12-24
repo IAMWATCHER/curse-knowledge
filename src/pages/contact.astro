@@ -1,5 +1,6 @@
 ---
 import PageLayout from '../layouts/PageLayout.astro';
+import FeedbackForm from '../components/FeedbackForm.astro';
 import { SITE } from '../config/site';
 ---
 
@@ -9,16 +10,11 @@ import { SITE } from '../config/site';
   description={`How to reach ${SITE.name} — corrections, questions, takedown requests and general enquiries.`}
 >
   <p>
-    Corrections, questions and takedown requests all go to the same place.
+    Corrections, questions and takedown requests all go through the form below.
     Factual corrections get priority.
   </p>
 
-  <h2>Email</h2>
-  <p>
-    <!-- TODO(Nikesh): replace with a real alias before launch. Use a forwarding
-         alias (e.g. a Proton or SimpleLogin address), never a personal inbox. -->
-    <code>contact [at] example [dot] com</code>
-  </p>
+  <FeedbackForm heading="Transmission" />
 
   <h2>What to include</h2>
   <ul>
@@ -27,9 +23,18 @@ import { SITE } from '../config/site';
     <li>For a takedown: the material concerned and the legal basis for the request.</li>
   </ul>
 
+  <h2>What happens to your message</h2>
+  <p>
+    It is stored privately and read only by the author. It is never published
+    anywhere on this site, and nothing identifying is recorded alongside it — no
+    name, no email address, no IP address. That also means there is no way to
+    reply to you and no automated acknowledgement, so if a matter needs a
+    response, say so and check back here.
+  </p>
+
   <h2>Response times</h2>
   <p>
-    This is a one-person project, so replies are not instant. Corrections that
-    affect accuracy are handled first.
+    This is a one-person project, so nothing is instant. Corrections that affect
+    accuracy are handled first.
   </p>
 </PageLayout>

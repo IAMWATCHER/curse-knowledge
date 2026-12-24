@@ -1,0 +1,19 @@
+{
+  "//": "Separate from the root tsconfig on purpose: the Workers runtime types and Astro's DOM types define the same globals (Request, Response, caches) with different shapes, so they cannot share one program.",
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "lib": ["es2022"],
+    "types": ["@cloudflare/workers-types"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["./**/*.ts", "./**/*.json", "../src/config/reactions.ts"]
+}

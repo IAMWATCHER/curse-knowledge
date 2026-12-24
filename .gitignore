@@ -24,3 +24,10 @@ Thumbs.db
 
 # Cloudflare
 .wrangler/
+
+# Generated on every build by scripts/gen-slugs.mjs. Not committed on purpose:
+# a stale copy would silently reject reactions on newly published posts.
+worker/post-slugs.json
+
+# Local-only wrangler config used for testing against a local D1 database.
+wrangler.test.jsonc
