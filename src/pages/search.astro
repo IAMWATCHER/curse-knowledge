@@ -1,0 +1,176 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+/**
+ * Search, powered by Pagefind's Component UI.
+ *
+ * Pagefind indexes the built HTML after `astro build` and writes its index
+ * and UI into dist/pagefind/. Search therefore works in `npm run preview`
+ * and in production, but NOT in `npm run dev` — there is no index yet. The
+ * page says so rather than silently appearing broken.
+ *
+ * Component UI rather than the older Default UI: Pagefind marks the Default
+ * UI as legacy from 1.5.0, and the Component UI has materially better
+ * keyboard and screen-reader behaviour, which matters given the rest of the
+ * site is built to the same standard.
+ *
+ * noindex: a search results page has no business in the search index.
+ */
+---
+
+<BaseLayout
+  title="Search"
+  description={`Search every entry on ${SITE.name}.`}
+  noindex={true}
+>
+  <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" slot="head" />
+
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20" data-pagefind-ignore>
+    <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase">
+      <ol class="flex items-center gap-2 text-ink3 flex-wrap">
+        <li><a href="/" class="hover:text-accent transition-colors">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li class="text-ink" aria-current="page">Search</li>
+      </ol>
+    </nav>
+
+    <header class="border-b border-edge/30 pb-5 mb-8">
+      <h1 class="text-3xl sm:text-4xl font-black uppercase tracking-tight text-heading">
+        QUERY_ARCHIVE
+      </h1>
+      <p class="text-sm text-ink2 mt-2 font-mono">
+        Full-text search across every published entry.
+      </p>
+    </header>
+
+    <div id="search-root" class="ck-search">
+      <pagefind-config bundle-path="/pagefind/" highlight-param="highlight"></pagefind-config>
+      <pagefind-input placeholder="Enter query or command..." autofocus></pagefind-input>
+      <pagefind-filter-pane filter="category" label="MODULE" wrap></pagefind-filter-pane>
+      <pagefind-summary default-message="Type to search the archive."></pagefind-summary>
+      <pagefind-results max-sub-results="2"></pagefind-results>
+    </div>
+
+    <noscript>
+      <p class="text-ink2 font-mono text-sm border border-dashed border-edge/40 p-6 mt-4">
+        &gt; SEARCH_REQUIRES_JAVASCRIPT — browse the
+        <a href="/archive" class="text-accent underline">full archive</a> instead.
+      </p>
+    </noscript>
+
+    <p
+      id="search-unavailable"
+      class="hidden text-ink2 font-mono text-sm border border-dashed border-edge/40 p-6"
+    >
+      &gt; INDEX_NOT_BUILT — the search index is generated at build time. Run
+      <code class="text-accent">npm run build</code> then
+      <code class="text-accent">npm run preview</code>, or use the
+      <a href="/archive" class="text-accent underline">archive</a>.
+    </p>
+  </section>
+</BaseLayout>
+
+<style is:global>
+  /* Pagefind's Component UI is themed through --pf-* custom properties
+     (the --pagefind-ui-* names belong to the older Default UI and do
+     nothing here). Mapping them onto the theme tokens makes search follow
+     all three modes, including the red colour mode, with no extra work. */
+  .ck-search {
+    --pf-font: var(--font-mono);
+    --pf-background: var(--t-bg);
+    --pf-text: var(--t-ink2);
+    --pf-text-secondary: var(--t-ink3);
+    --pf-text-muted: var(--t-ink3);
+    --pf-border: rgb(var(--t-edge) / 0.5);
+    --pf-border-focus: var(--t-accent);
+    --pf-border-radius: 0;
+    --pf-outline-focus: var(--t-accent);
+    --pf-outline-width: 2px;
+    --pf-outline-offset: 2px;
+    --pf-mark: var(--t-accent);
+    --pf-hover: rgb(var(--t-edge) / 0.12);
+
+    /* The loading placeholder defaulted to a light grey slab that ignored
+       the theme entirely — the grey bar under the input. */
+    --pf-skeleton: rgb(var(--t-edge) / 0.14);
+    --pf-skeleton-shine: rgb(var(--t-edge) / 0.26);
+
+    --pf-error-bg: rgb(var(--t-edge) / 0.08);
+    --pf-error-border: rgb(var(--t-edge) / 0.4);
+    --pf-error-text: var(--t-ink);
+    --pf-error-text-secondary: var(--t-ink3);
+
+    /* Flat, to match the rest of the site. */
+    --pf-shadow-sm: none;
+    --pf-shadow-md: none;
+    --pf-shadow-lg: none;
+    --pf-scroll-shadow: none;
+
+    --pf-input-font-size: 0.95rem;
+    --pf-summary-font-size: 0.8rem;
+    --pf-result-title-font-size: 1.05rem;
+    --pf-result-excerpt-font-size: 0.9rem;
+  }
+
+  .ck-search pagefind-summary {
+    display: block;
+    margin: 1.25rem 0 0.25rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--t-ink3);
+  }
+
+  .ck-search pagefind-filter-pane {
+    display: block;
+    margin-top: 1rem;
+  }
+
+  .ck-search a {
+    font-weight: 700;
+  }
+
+  /* --pf-mark only sets the TEXT colour of a match. In colour mode the
+     accent is black and the body text is black too, so highlights vanished
+     entirely. Giving matches a background makes them visible in every
+     theme. !important because Pagefind deliberately ships ID-level
+     specificity to survive hostile host stylesheets. */
+  .ck-search mark {
+    background: var(--t-accent) !important;
+    color: var(--t-on-accent) !important;
+    padding: 0 0.15em;
+    border-radius: 0;
+  }
+
+  /* Native checkbox in the filter pane rendered as a bare white square. */
+  .ck-search input[type='checkbox'] {
+    accent-color: var(--t-ink);
+  }
+</style>
+
+<script is:inline src="/pagefind/pagefind-component-ui.js" type="module"></script>
+<script is:inline>
+  (function () {
+    var fallback = document.getElementById('search-unavailable');
+    var root = document.getElementById('search-root');
+
+    // Give the module script a moment, then check the components actually
+    // registered. In dev they never will, because there is no built bundle.
+    window.setTimeout(function () {
+      if (!window.customElements || !customElements.get('pagefind-input')) {
+        if (root) root.classList.add('hidden');
+        if (fallback) fallback.classList.remove('hidden');
+        return;
+      }
+
+      // Hand off from the homepage search box: /search?q=term
+      var q = new URLSearchParams(window.location.search).get('q');
+      if (!q) return;
+
+      var input = document.querySelector('pagefind-input input');
+      if (!input) return;
+      input.value = q;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, 600);
+  })();
+</script>

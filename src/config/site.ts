@@ -35,6 +35,7 @@ export const FOOTER_LINKS = {
     { href: '/', label: 'Initialization (Home)' },
     { href: '/about', label: 'Operative Profile (About)' },
     { href: '/archive', label: 'Knowledge Base (Blog)' },
+    { href: '/search', label: 'Query Archive (Search)' },
     { href: '/sitemap-index.xml', label: 'Global Sitemap' },
   ],
   legal: [

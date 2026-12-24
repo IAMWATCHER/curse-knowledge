@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CATEGORIES } from '../config/categories';
+import { SITE } from '../config/site';
+
+/**
+ * Custom 404. Astro emits this to dist/404.html, which wrangler.jsonc points
+ * at via not_found_handling, so a bad URL gets this page instead of
+ * Cloudflare's generic error.
+ *
+ * noindex: a 404 should never enter the index.
+ */
+---
+
+<BaseLayout
+  title="404 — Signal Lost"
+  description="That page does not exist."
+  noindex={true}
+>
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 pt-32 sm:pt-44 pb-24 text-center">
+    <p class="font-mono text-xs sm:text-sm text-accent tracking-widest uppercase mb-5">
+      &gt; ERROR_404 · RESOURCE_NOT_FOUND
+    </p>
+
+    <h1
+      class="text-4xl sm:text-6xl font-black uppercase tracking-tighter text-heading mb-5 text-balance"
+    >
+      Signal lost
+    </h1>
+
+    <p class="text-base sm:text-lg text-ink2 font-sans max-w-xl mx-auto mb-10">
+      The address you requested is not in the archive. It may have been moved,
+      renamed, or it never existed.
+    </p>
+
+    <div class="flex flex-col sm:flex-row gap-3 justify-center mb-14">
+      <a
+        href="/"
+        class="inline-block px-5 py-2.5 border border-accent text-accent font-mono text-sm uppercase tracking-widest fx-glow-accent hover:bg-accent hover:text-on-accent transition-colors"
+      >
+        [ Return to index ]
+      </a>
+      <a
+        href="/search"
+        class="inline-block px-5 py-2.5 border border-edge/50 text-ink font-mono text-sm uppercase tracking-widest hover:border-accent hover:text-accent transition-colors"
+      >
+        [ Search the archive ]
+      </a>
+    </div>
+
+    <div class="border-t border-edge/30 pt-8">
+      <p class="font-mono text-xs text-ink3 uppercase tracking-widest mb-4">
+        Or jump to a module
+      </p>
+      <div class="flex flex-wrap gap-2 justify-center">
+        {
+          CATEGORIES.map((cat) => (
+            <a
+              href={`/category/${cat.slug}/`}
+              class="tile-themed font-mono text-xs uppercase tracking-widest border px-3 py-1.5 transition-colors"
+              style={`--tile-d:${cat.accentDark};--tile-l:${cat.accentLight};color:var(--tile);border-color:color-mix(in srgb, var(--tile) 45%, transparent);`}
+            >
+              {cat.shortLabel}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <p class="font-mono text-[11px] text-ink3 mt-12">
+      {SITE.name} · if you believe this is a broken link,
+      <a href="/contact" class="text-accent underline">report it</a>.
+    </p>
+  </section>
+</BaseLayout>

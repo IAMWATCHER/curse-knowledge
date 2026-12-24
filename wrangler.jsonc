@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "curse-knowledge",
+  "compatibility_date": "2026-12-24",
+
+  /**
+   * Static Assets. There is no "main" entry point yet, because right now the
+   * site is purely static — Workers serves dist/ straight from the edge and
+   * no Worker code runs, so these requests are free and unlimited rather than
+   * counting against the 100,000/day dynamic request allowance.
+   *
+   * When the admin API lands in Phase 3, this gains:
+   *   "main": "src/worker/index.ts",
+   *   "assets": { ..., "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+   * so only /api/* wakes the Worker and page views stay free.
+   */
+  "assets": {
+    "directory": "./dist",
+
+    /**
+     * Astro emits /about/index.html for the route /about.
+     * "auto-trailing-slash" resolves both /about and /about/ to that file.
+     */
+    "html_handling": "auto-trailing-slash",
+
+    /** Serve our own styled 404 instead of Cloudflare's default. */
+    "not_found_handling": "404-page"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}

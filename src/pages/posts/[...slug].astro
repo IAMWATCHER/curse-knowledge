@@ -88,8 +88,13 @@ const breadcrumbs = {
 >
   {scopedCss && <style set:html={scopedCss} slot="head" />}
 
-  <article class="max-w-3xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20">
-    <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase">
+  <article
+    class="max-w-3xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20"
+    data-pagefind-body
+    data-pagefind-filter={`category:${cat.label}`}
+    data-pagefind-meta={`date:${formatDate(post.data.publishedAt)}`}
+  >
+    <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase" data-pagefind-ignore>
       <ol class="flex items-center gap-2 text-ink3 flex-wrap">
         <li><a href="/" class="hover:text-accent transition-colors">Home</a></li>
         <li aria-hidden="true">/</li>
@@ -159,7 +164,7 @@ const breadcrumbs = {
 
     {
       post.data.tags.length > 0 && (
-        <div class="mt-12 pt-6 border-t border-edge/30 flex flex-wrap gap-2">
+        <div class="mt-12 pt-6 border-t border-edge/30 flex flex-wrap gap-2" data-pagefind-ignore>
           {post.data.tags.map((tag) => (
             <span class="text-[11px] font-mono uppercase tracking-widest text-ink3 border border-edge/30 px-2 py-1">
               #{tag}
