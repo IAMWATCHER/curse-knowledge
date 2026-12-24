@@ -11,7 +11,8 @@
     "build": "node scripts/gen-slugs.mjs && astro build && pagefind --site dist && node scripts/gen-headers.mjs",
     "preview": "astro preview",
     "check": "tsc -p worker/tsconfig.json",
-    "new-post": "node scripts/new-post.mjs"
+    "new-post": "node scripts/new-post.mjs",
+    "admin": "node scripts/admin/server.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.0",

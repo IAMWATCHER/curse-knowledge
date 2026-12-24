@@ -54,47 +54,10 @@ export function readingTime(post: Post, body: string): number {
 }
 
 /**
- * Strip anything from author-supplied CSS that could escape the .post-body
- * sandbox or reach the network. The admin panel is single-user and trusted,
- * but defence in depth costs nothing here and protects against a stolen
- * admin session writing a malicious stylesheet.
+ * Per-post CSS sanitiser.
+ *
+ * Re-exported rather than defined here so the local posting tool can import
+ * the very same function under bare Node and show an exact preview of what
+ * the site will render. See src/lib/sanitize-css.mjs for why it lives there.
  */
-export function sanitizePostCss(css: string | undefined): string {
-  if (!css) return '';
-  const cleaned = cleanCssText(css);
-  if (!cleaned.trim()) return '';
-  /**
-   * Wrap everything in `.post-body { ... }` using native CSS nesting, so an
-   * author rule like `.callout {}` becomes `.post-body .callout {}` and can
-   * never match anything in the site shell. If a browser were too old to
-   * support nesting the rules are simply ignored — which fails closed rather
-   * than leaking site-wide.
-   */
-  return `.post-body {\n${cleaned}\n}`;
-}
-
-function cleanCssText(css: string): string {
-  return (
-    css
-      // No external fetches: @import, url(), image-set()
-      .replace(/@import[^;]*;?/gi, '')
-      .replace(/url\s*\(/gi, 'blocked-url(')
-      .replace(/image-set\s*\(/gi, 'blocked-image-set(')
-      // No escaping the sandbox by styling the shell
-      .replace(/(^|[\s,{}])(html|body|:root)\b/gi, '$1.post-body')
-      // No JS-in-CSS legacy vectors
-      .replace(/expression\s*\(/gi, 'blocked(')
-      .replace(/javascript\s*:/gi, 'blocked:')
-      .replace(/-moz-binding/gi, 'blocked')
-      // No breaking out of the <style> element.
-      // Only "</style>" can actually terminate a style element, but rather
-      // than depend on that, drop "<" entirely. CSS needs ">" (the child
-      // combinator) but has no real use for "<" outside media range syntax,
-      // so this kills every possible tag opening at negligible cost.
-      .replace(/</g, '')
-      .replace(/-->/g, '')
-      // Keep it from covering the whole viewport
-      .replace(/position\s*:\s*fixed/gi, 'position: static')
-      .slice(0, 20000)
-  );
-}
+export { sanitizePostCss } from './sanitize-css.mjs';
