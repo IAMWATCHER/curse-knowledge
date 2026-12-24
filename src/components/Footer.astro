@@ -1,0 +1,101 @@
+---
+import { Lock } from 'lucide-react';
+import { SITE, FOOTER_LINKS } from '../config/site';
+import { CATEGORIES } from '../config/categories';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="bg-bg border-t-2 border-edge/50 pt-14 pb-8 px-4 sm:px-6 relative overflow-hidden z-10 font-sans">
+  <div class="fx-grid absolute inset-0 -z-10 pointer-events-none"></div>
+
+  <div class="max-w-7xl mx-auto">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 mb-12">
+      <div class="space-y-4">
+        <div class="flex items-center gap-2 mb-5">
+          <Lock className="w-5 h-5 text-accent" aria-hidden="true" />
+          <span class="text-lg sm:text-xl font-bold text-ink">{SITE.name}</span>
+        </div>
+        <p class="text-sm text-ink3 leading-relaxed font-mono">
+          A digital archive dedicated to history and geopolitics, technology and
+          artificial intelligence, programming, and cosmic phenomena.
+        </p>
+      </div>
+
+      <div class="space-y-3 font-mono">
+        <h2 class="text-accent font-bold tracking-widest uppercase text-sm border-b border-edge/40 pb-2">
+          Modules
+        </h2>
+        <ul class="space-y-2 text-sm">
+          {
+            CATEGORIES.map((cat) => (
+              <li>
+                <a
+                  href={`/category/${cat.slug}`}
+                  class="text-ink2 hover:text-accent transition-colors"
+                >
+                  &gt; {cat.shortLabel}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="space-y-3 font-mono">
+        <h2 class="text-accent font-bold tracking-widest uppercase text-sm border-b border-edge/40 pb-2">
+          Directory
+        </h2>
+        <ul class="space-y-2 text-sm">
+          {
+            FOOTER_LINKS.directory.map((l) => (
+              <li>
+                <a href={l.href} class="text-ink2 hover:text-accent transition-colors">
+                  &gt; {l.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="space-y-3 font-mono">
+        <h2 class="text-accent font-bold tracking-widest uppercase text-sm border-b border-edge/40 pb-2">
+          Legal Protocol
+        </h2>
+        <ul class="space-y-2 text-sm">
+          {
+            FOOTER_LINKS.legal.map((l) => (
+              <li>
+                <a href={l.href} class="text-ink2 hover:text-accent transition-colors">
+                  &gt; {l.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        <ul class="space-y-2 text-sm pt-2">
+          {
+            FOOTER_LINKS.comms.map((l) => (
+              <li>
+                <a href={l.href} class="text-ink2 hover:text-accent transition-colors">
+                  &gt; {l.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+
+    <div
+      class="border-t border-edge/30 pt-8 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-ink3 uppercase tracking-widest font-mono text-center sm:text-left"
+    >
+      <p>&copy; {year} {SITE.name}. All rights reserved.</p>
+      <p class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-ink motion-safe:animate-pulse" aria-hidden="true"></span>
+        Secure connection established
+      </p>
+    </div>
+  </div>
+</footer>

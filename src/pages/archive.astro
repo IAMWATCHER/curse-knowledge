@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { getPublishedPosts } from '../lib/posts';
+import { SITE } from '../config/site';
+
+const posts = await getPublishedPosts();
+---
+
+<BaseLayout
+  title="Knowledge Base"
+  description={`Every published entry on ${SITE.name}, newest first — history, geopolitics, technology, AI, programming, space and more.`}
+>
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20">
+    <header class="border-b border-edge/30 pb-6 mb-8">
+      <h1 class="text-3xl sm:text-4xl font-black uppercase tracking-tight text-heading">
+        KNOWLEDGE_BASE
+      </h1>
+      <p class="text-sm text-ink2 mt-2 font-mono">
+        {posts.length} {posts.length === 1 ? 'entry' : 'entries'} · all modules · newest first
+      </p>
+    </header>
+
+    {
+      posts.length === 0 ? (
+        <p class="text-ink2 font-mono text-sm border border-dashed border-edge/40 p-10 text-center">
+          &gt; ARCHIVE_EMPTY — no files published yet.
+        </p>
+      ) : (
+        <div class="flex flex-col gap-4">
+          {posts.map((post) => (
+            <PostCard post={post} showCategory />
+          ))}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

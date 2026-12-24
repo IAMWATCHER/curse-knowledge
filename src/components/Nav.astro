@@ -1,0 +1,171 @@
+---
+import { Lock } from 'lucide-react';
+import { SITE, NAV_LINKS } from '../config/site';
+import { CATEGORIES } from '../config/categories';
+import ThemeToggle from './ThemeToggle.astro';
+---
+
+<nav
+  id="site-nav"
+  class="fixed top-0 w-full z-50 transition-all duration-300 bg-transparent py-4 sm:py-6"
+  data-scrolled="false"
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center gap-3">
+    <!-- Brand. The original used a fixed text-2xl which overflowed below
+         ~400px; this scales and drops the root@ prefix on narrow screens. -->
+    <a href="/" class="flex items-center gap-2 sm:gap-3 min-w-0 group" aria-label={`${SITE.name} home`}>
+      <span
+        class="shrink-0 w-9 h-9 sm:w-10 sm:h-10 border-2 border-accent bg-panel flex items-center justify-center text-accent fx-glow-accent"
+      >
+        <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+      </span>
+      <span class="font-bold tracking-tight text-ink truncate text-sm sm:text-xl lg:text-2xl">
+        <span class="text-accent hidden sm:inline">root@</span><span>{SITE.name}</span><span
+          class="text-accent motion-safe:animate-pulse hidden min-[400px]:inline">:~#</span
+        >
+      </span>
+    </a>
+
+    <div class="hidden lg:flex items-center gap-1 xl:gap-4 text-sm">
+      {
+        NAV_LINKS.map((link) => (
+          <a
+            href={link.href}
+            class="fx-bracket relative inline-flex items-center justify-center px-3 py-2 font-bold text-ink transition-all duration-300 border border-transparent hover:border-edge/40 hover:text-accent group"
+          >
+            <span class="absolute w-2 h-2 border-t-2 border-l-2 border-accent opacity-0 group-hover:opacity-100 top-0 left-0 transition-all duration-300 -translate-x-2 -translate-y-2 group-hover:translate-x-0 group-hover:translate-y-0" />
+            <span class="absolute w-2 h-2 border-b-2 border-r-2 border-accent opacity-0 group-hover:opacity-100 bottom-0 right-0 transition-all duration-300 translate-x-2 translate-y-2 group-hover:translate-x-0 group-hover:translate-y-0" />
+            <span class="tracking-widest">{link.label}</span>
+          </a>
+        ))
+      }
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <ThemeToggle />
+      <button
+        id="menu-open"
+        type="button"
+        class="lg:hidden p-2 text-ink hover:text-accent border border-edge/40"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile menu. Rendered in the HTML and toggled with a class so there is no
+     hydration cost and no layout shift. -->
+<div
+  id="mobile-menu"
+  class="fixed inset-0 z-[60] bg-bg/95 backdrop-blur-md flex-col p-6 sm:p-8 lg:hidden hidden overflow-y-auto"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Site menu"
+>
+  <div class="flex justify-between items-center mb-10 gap-3">
+    <span class="text-lg sm:text-2xl font-bold text-ink truncate">
+      <span class="text-accent">root@</span>{SITE.name}<span class="text-accent">:~#</span>
+    </span>
+    <button
+      id="menu-close"
+      type="button"
+      class="shrink-0 p-2 border border-edge text-ink hover:text-accent hover:border-accent transition-colors"
+      aria-label="Close menu"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12"></path>
+      </svg>
+    </button>
+  </div>
+
+  <p class="text-xs text-ink3 tracking-widest uppercase mb-3">Modules</p>
+  <div class="flex flex-col gap-3 mb-8">
+    {
+      CATEGORIES.map((cat) => (
+        <a
+          href={`/category/${cat.slug}`}
+          class="text-base font-bold uppercase tracking-wider text-ink hover:text-accent transition-colors border-b border-edge/30 pb-2"
+        >
+          &gt; {cat.label}
+        </a>
+      ))
+    }
+  </div>
+
+  <p class="text-xs text-ink3 tracking-widest uppercase mb-3">System</p>
+  <div class="flex flex-col gap-3 text-base font-bold uppercase tracking-wider">
+    {
+      NAV_LINKS.map((link) => (
+        <a
+          href={link.href}
+          class="text-ink hover:text-accent transition-colors border-b border-edge/30 pb-2"
+        >
+          &gt; {link.label}
+        </a>
+      ))
+    }
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var nav = document.getElementById('site-nav');
+    var openBtn = document.getElementById('menu-open');
+    var closeBtn = document.getElementById('menu-close');
+    var menu = document.getElementById('mobile-menu');
+    var lastFocus = null;
+
+    // Nav background on scroll. rAF-throttled so the scroll handler can never
+    // run more than once per frame.
+    var ticking = false;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        var scrolled = window.scrollY > 50;
+        if (nav.getAttribute('data-scrolled') !== String(scrolled)) {
+          nav.setAttribute('data-scrolled', String(scrolled));
+          nav.classList.toggle('bg-bg/90', scrolled);
+          nav.classList.toggle('backdrop-blur-md', scrolled);
+          nav.classList.toggle('border-b', scrolled);
+          nav.classList.toggle('border-edge/30', scrolled);
+          nav.classList.toggle('bg-transparent', !scrolled);
+          nav.classList.toggle('py-4', scrolled);
+          nav.classList.toggle('sm:py-6', !scrolled);
+        }
+        ticking = false;
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    function openMenu() {
+      lastFocus = document.activeElement;
+      menu.classList.remove('hidden');
+      menu.classList.add('flex');
+      openBtn.setAttribute('aria-expanded', 'true');
+      document.body.style.overflow = 'hidden';
+      closeBtn.focus();
+    }
+
+    function closeMenu() {
+      menu.classList.add('hidden');
+      menu.classList.remove('flex');
+      openBtn.setAttribute('aria-expanded', 'false');
+      document.body.style.overflow = '';
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    openBtn.addEventListener('click', openMenu);
+    closeBtn.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.classList.contains('hidden')) closeMenu();
+    });
+  })();
+</script>

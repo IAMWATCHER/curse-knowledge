@@ -1,0 +1,111 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import { CATEGORIES } from '../../config/categories';
+import { getPostsByCategory } from '../../lib/posts';
+import { SITE } from '../../config/site';
+
+export const getStaticPaths: GetStaticPaths = async () =>
+  CATEGORIES.map((cat) => ({
+    params: { slug: cat.slug },
+    props: { cat },
+  }));
+
+const { cat } = Astro.props;
+const Icon = cat.icon;
+const posts = await getPostsByCategory(cat.slug);
+
+const breadcrumbs = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: SITE.url },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: cat.label,
+      item: `${SITE.url}/category/${cat.slug}/`,
+    },
+  ],
+};
+
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: cat.label,
+  description: cat.seoDescription,
+  url: `${SITE.url}/category/${cat.slug}/`,
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: posts.length,
+    itemListElement: posts.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${SITE.url}/posts/${p.id}/`,
+      name: p.data.title,
+    })),
+  },
+};
+---
+
+<BaseLayout
+  title={cat.label}
+  description={cat.seoDescription}
+  category={cat}
+  jsonLd={[breadcrumbs, itemList]}
+>
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-16">
+    <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase">
+      <ol class="flex items-center gap-2 text-ink3 flex-wrap">
+        <li><a href="/" class="hover:text-accent transition-colors">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li class="text-ink" aria-current="page">{cat.shortLabel}</li>
+      </ol>
+    </nav>
+
+    <header class="border-b border-edge/30 pb-6 mb-8">
+      <div class="flex items-start gap-4">
+        <span
+          class="tile-themed shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center border border-edge/50 bg-panel"
+          style={`--tile-d:${cat.accentDark};--tile-l:${cat.accentLight};color:var(--tile);`}
+        >
+          <Icon className="w-6 h-6 sm:w-7 sm:h-7" aria-hidden="true" />
+        </span>
+        <div class="min-w-0">
+          <h1
+            class="text-2xl sm:text-4xl font-black uppercase tracking-tight text-heading text-balance"
+          >
+            {cat.label}
+          </h1>
+          <p class="text-sm text-ink2 mt-2 font-mono">{cat.desc}</p>
+        </div>
+      </div>
+      <p class="text-xs font-mono text-ink3 mt-5 tracking-widest uppercase">
+        {posts.length} {posts.length === 1 ? 'entry' : 'entries'} · sorted newest first
+      </p>
+    </header>
+
+    {
+      posts.length === 0 ? (
+        <div class="border border-dashed border-edge/40 p-10 text-center">
+          <p class="text-ink2 font-mono text-sm">
+            &gt; NO_ENTRIES_FOUND — this module has no published files yet.
+          </p>
+          <a
+            href="/"
+            class="inline-block mt-4 text-accent font-bold font-mono text-sm hover:underline"
+          >
+            [ RETURN TO INDEX ]
+          </a>
+        </div>
+      ) : (
+        <div class="flex flex-col gap-4">
+          {posts.map((post) => (
+            <PostCard post={post} />
+          ))}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

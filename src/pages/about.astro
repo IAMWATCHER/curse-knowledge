@@ -1,0 +1,37 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<PageLayout
+  title="About"
+  heading="Operative Profile"
+  description={`About ${SITE.name} — an independent archive covering history, geopolitics, technology, AI, programming and space.`}
+>
+  <p>
+    {SITE.name} is an independent writing project covering history and geopolitics,
+    technology and artificial intelligence, programming, space and earth systems,
+    and the gap between claims people repeat and claims that hold up.
+  </p>
+
+  <h2>What this is</h2>
+  <p>
+    Long-form pieces, written slowly, with the reasoning shown. Where a number
+    matters, the source is named. Where something is contested, it is marked as
+    contested rather than flattened into a confident sentence.
+  </p>
+
+  <h2>Who writes it</h2>
+  <p>
+    Published under the name <strong>{SITE.author}</strong>. The work is meant to
+    stand on its sourcing rather than on who wrote it, so the byline stays a
+    pseudonym. Corrections are welcome and are credited in the post itself.
+  </p>
+
+  <h2>Corrections</h2>
+  <p>
+    If something here is wrong, say so via the <a href="/contact">contact page</a>.
+    Factual corrections are made in place, with a note recording what changed and
+    when.
+  </p>
+</PageLayout>

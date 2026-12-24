@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# The admin panel must never be indexed. This is a hint to well-behaved
+# crawlers only — real protection comes from authentication on /admin,
+# a noindex meta tag, and a Cloudflare Access rule.
+Disallow: /admin
+Disallow: /api/
+Disallow: /search?
+
+Sitemap: https://curse-knowledge.pages.dev/sitemap-index.xml

@@ -1,0 +1,117 @@
+---
+/**
+ * Neon cursor trail — vanilla, no framework.
+ *
+ * Behaviour is identical to the React version it replaces:
+ *  - No ctx.shadowBlur (the single most expensive 2D canvas operation);
+ *    the glow is three stacked strokes of decreasing width instead.
+ *  - Does not run on coarse pointers or under prefers-reduced-motion.
+ *  - The rAF loop parks itself when the trail empties and restarts on the
+ *    next pointer move, rather than spinning forever on an idle page.
+ *  - Pauses while the tab is hidden.
+ *  - Device pixel ratio capped at 2.
+ */
+---
+
+<canvas id="ck-trail" aria-hidden="true" class="fixed inset-0 pointer-events-none z-[9999]"
+></canvas>
+
+<script>
+  const canvas = document.getElementById('ck-trail') as HTMLCanvasElement | null;
+
+  if (canvas) {
+    const finePointer = window.matchMedia('(pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    if (!finePointer || reduceMotion || !ctx) {
+      canvas.remove();
+    } else {
+      const MAX_TRAIL = 25;
+      const trail: { x: number; y: number }[] = [];
+      const pointer = { x: -100, y: -100, moved: false };
+
+      let rafId: number | null = null;
+      let running = false;
+
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        canvas.style.width = `${window.innerWidth}px`;
+        canvas.style.height = `${window.innerHeight}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+
+      const draw = () => {
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        if (pointer.moved) {
+          trail.push({ x: pointer.x, y: pointer.y });
+          pointer.moved = false;
+        } else if (trail.length) {
+          trail.shift();
+        }
+        while (trail.length > MAX_TRAIL) trail.shift();
+
+        if (trail.length > 1) {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          ctx.beginPath();
+          ctx.moveTo(trail[0].x, trail[0].y);
+          for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].y);
+
+          const flicker = 0.6 + Math.random() * 0.6;
+
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = `rgba(255, 0, 128, ${0.1 * flicker})`;
+          ctx.stroke();
+
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = `rgba(255, 0, 170, ${0.22 * flicker})`;
+          ctx.stroke();
+
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = `rgba(255, 200, 255, ${0.9 * flicker})`;
+          ctx.stroke();
+        }
+
+        if (trail.length === 0) {
+          running = false;
+          rafId = null;
+          return;
+        }
+        rafId = requestAnimationFrame(draw);
+      };
+
+      const start = () => {
+        if (running || document.hidden) return;
+        running = true;
+        rafId = requestAnimationFrame(draw);
+      };
+
+      const onMouseMove = (e: MouseEvent) => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.moved = true;
+        start();
+      };
+
+      const onVisibility = () => {
+        if (document.hidden) {
+          if (rafId !== null) cancelAnimationFrame(rafId);
+          rafId = null;
+          running = false;
+          trail.length = 0;
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        }
+      };
+
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+      window.addEventListener('mousemove', onMouseMove, { passive: true });
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+  }
+</script>

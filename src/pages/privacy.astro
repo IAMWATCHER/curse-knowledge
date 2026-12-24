@@ -1,0 +1,53 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<PageLayout
+  title="Privacy Policy"
+  heading="Privacy Policy"
+  meta="Last updated 24 December 2026"
+  description={`How ${SITE.name} handles visitor data — what is collected, what is not, and what is stored in your browser.`}
+>
+  <p>
+    This policy describes what this site does with visitor data. It is written to
+    match what the site actually does, and is updated when that changes.
+  </p>
+
+  <h2>What is not collected</h2>
+  <ul>
+    <li>No advertising or tracking cookies.</li>
+    <li>No third-party analytics that profile individuals.</li>
+    <li>No account is required to read anything here.</li>
+    <li>
+      No content is loaded from third-party CDNs, so your IP address is not
+      disclosed to outside providers in the course of viewing a page.
+    </li>
+  </ul>
+
+  <h2>Stored in your browser</h2>
+  <p>
+    One item, in <code>localStorage</code>: your chosen colour theme, under the key
+    <code>ck-theme</code>. It never leaves your device and is not a cookie. Clearing
+    site data removes it.
+  </p>
+
+  <h2>Server logs</h2>
+  <p>
+    The site is served by a hosting provider which, like all web hosts, processes
+    request data such as IP address and user agent to deliver pages and absorb
+    attacks. That processing is the host's, under its own terms.
+  </p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    <!-- TODO(Nikesh): this section must be rewritten before reader accounts,
+         reactions or the feedback form go live, and before 13 May 2027 when the
+         DPDP Act's substantive obligations become enforceable. -->
+    When features that process personal data are added, this policy will be
+    updated before they launch, and the date above will change.
+  </p>
+
+  <h2>Contact</h2>
+  <p>Questions about this policy go to the <a href="/contact">contact page</a>.</p>
+</PageLayout>

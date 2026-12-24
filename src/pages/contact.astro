@@ -1,0 +1,35 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<PageLayout
+  title="Contact"
+  heading="Secure Comms"
+  description={`How to reach ${SITE.name} — corrections, questions, takedown requests and general enquiries.`}
+>
+  <p>
+    Corrections, questions and takedown requests all go to the same place.
+    Factual corrections get priority.
+  </p>
+
+  <h2>Email</h2>
+  <p>
+    <!-- TODO(Nikesh): replace with a real alias before launch. Use a forwarding
+         alias (e.g. a Proton or SimpleLogin address), never a personal inbox. -->
+    <code>contact [at] example [dot] com</code>
+  </p>
+
+  <h2>What to include</h2>
+  <ul>
+    <li>The exact URL of the page in question.</li>
+    <li>For a correction: the specific sentence, and a source for the right version.</li>
+    <li>For a takedown: the material concerned and the legal basis for the request.</li>
+  </ul>
+
+  <h2>Response times</h2>
+  <p>
+    This is a one-person project, so replies are not instant. Corrections that
+    affect accuracy are handled first.
+  </p>
+</PageLayout>

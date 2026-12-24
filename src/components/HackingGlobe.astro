@@ -1,0 +1,322 @@
+---
+/**
+ * Photoreal rotating earth.
+ *
+ * Texture set, all self-hosted (no third-party CDN sees your visitors):
+ *   earth-map.jpg    — NASA Blue Marble colour map, 2048x1024
+ *   earth-bump.jpg   — topography, drives surface relief
+ *   earth-spec.jpg   — land/water mask, so oceans catch the sun and land doesn't
+ *   earth-clouds.jpg — generated cloud layer, on its own slightly larger sphere
+ *
+ * The cloud sphere rotates marginally faster than the surface, which is what
+ * sells the effect. An additive back-side shell gives the atmospheric limb.
+ *
+ * Lighting is realistic and identical in all three themes — a real earth looks
+ * the same whatever the page behind it. Only the atmosphere rim strength
+ * shifts, so the globe separates cleanly from black, white and red alike.
+ *
+ * three.js is dynamically imported and only when the element nears the
+ * viewport. Render loop stops off-screen and when the tab is hidden; every
+ * geometry, material, texture and the WebGL context are disposed.
+ */
+---
+
+<div class="absolute inset-0 w-full h-full z-10 flex items-center justify-center">
+  <div id="ck-globe" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+  <div
+    class="absolute top-3 left-3 text-[10px] sm:text-xs font-bold text-accent bg-bg/60 px-2 py-1 border border-edge/40 uppercase tracking-widest backdrop-blur-sm pointer-events-none"
+  >
+    [LIVE_ORBITAL_TRACKING]
+  </div>
+</div>
+
+<script>
+  const host = document.getElementById('ck-globe');
+
+  /**
+   * Only the limb glow changes per theme. It uses additive blending, which
+   * adds its colour to whatever is behind the canvas — over the red
+   * colour-mode background that turned the halo magenta, so it is switched
+   * off there and the earth's own edge does the separating.
+   */
+  const RIM = {
+    dark: { color: 0x3fa9ff, opacity: 0.3 },
+    light: { color: 0x2b7fe0, opacity: 0.22 },
+    color: { color: 0x000000, opacity: 0 },
+  } as const;
+
+  type ThemeName = keyof typeof RIM;
+  const currentTheme = (): ThemeName => {
+    const t = document.documentElement.getAttribute('data-theme');
+    return t === 'light' || t === 'color' ? t : 'dark';
+  };
+
+  if (host) {
+    const showFallback = () => {
+      host.innerHTML =
+        '<div class="w-full h-full flex items-center justify-center text-ink3 text-xs font-mono tracking-widest">[ORBITAL_RENDER_UNAVAILABLE]</div>';
+    };
+
+    const init = async () => {
+      let THREE: typeof import('three');
+      try {
+        THREE = await import('three');
+      } catch {
+        showFallback();
+        return;
+      }
+
+      const width = host.clientWidth || 600;
+      const height = host.clientHeight || 340;
+
+      let renderer: import('three').WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch {
+        showFallback();
+        return;
+      }
+
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.domElement.setAttribute('aria-hidden', 'true');
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
+      camera.position.z = 2.9;
+
+      // Tilt by Earth's real axial obliquity.
+      const group = new THREE.Group();
+      group.rotation.z = (23.44 * Math.PI) / 180;
+      scene.add(group);
+
+      const loader = new THREE.TextureLoader();
+      const textures: import('three').Texture[] = [];
+
+      const load = (
+        url: string,
+        srgb: boolean,
+        onReady: (t: import('three').Texture) => void
+      ) =>
+        loader.load(
+          url,
+          (t) => {
+            if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+            textures.push(t);
+            onReady(t);
+            render();
+          },
+          undefined,
+          () => {}
+        );
+
+      // --- surface ---------------------------------------------------------
+      const earthGeo = new THREE.SphereGeometry(1, 64, 64);
+      const earthMat = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        specular: 0x2a4a6a,
+        shininess: 18,
+        bumpScale: 0.022,
+      });
+      group.add(new THREE.Mesh(earthGeo, earthMat));
+
+      load('/textures/earth-map.jpg', true, (t) => {
+        earthMat.map = t;
+        earthMat.needsUpdate = true;
+      });
+      load('/textures/earth-bump.jpg', false, (t) => {
+        earthMat.bumpMap = t;
+        earthMat.needsUpdate = true;
+      });
+      load('/textures/earth-spec.jpg', false, (t) => {
+        // White in the mask is water, which is where the specular highlight belongs.
+        earthMat.specularMap = t;
+        earthMat.needsUpdate = true;
+      });
+
+      // --- clouds ----------------------------------------------------------
+      const cloudGeo = new THREE.SphereGeometry(1.012, 48, 48);
+      const cloudMat = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      });
+      const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+      group.add(cloudMesh);
+
+      load('/textures/earth-clouds.jpg', false, (t) => {
+        cloudMat.alphaMap = t;
+        cloudMat.opacity = 0.62;
+        cloudMat.needsUpdate = true;
+      });
+
+      // --- atmospheric limb -------------------------------------------------
+      const atmoGeo = new THREE.SphereGeometry(1.085, 48, 48);
+      const atmoMat = new THREE.MeshBasicMaterial({
+        color: RIM.dark.color,
+        transparent: true,
+        opacity: RIM.dark.opacity,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      group.add(new THREE.Mesh(atmoGeo, atmoMat));
+
+      // --- lighting ---------------------------------------------------------
+      // The sun sits close to the camera axis so most of the facing hemisphere
+      // is lit, like the original Blue Marble photograph, with the terminator
+      // kept out at the left limb. A raised ambient and a cool fill stop the
+      // night side collapsing to black, which looked like a hole on a white
+      // page while still reading as a real globe.
+      scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+      const sun = new THREE.DirectionalLight(0xfff6ea, 1.9);
+      sun.position.set(2.2, 1.4, 5);
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0x6f9fd0, 0.55);
+      fill.position.set(-4, -1.5, 1.5);
+      scene.add(fill);
+
+      const applyRim = (name: ThemeName) => {
+        atmoMat.color.setHex(RIM[name].color);
+        atmoMat.opacity = RIM[name].opacity;
+        render();
+      };
+      applyRim(currentTheme());
+
+      const themeObserver = new MutationObserver(() => applyRim(currentTheme()));
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+
+      // --- interaction -------------------------------------------------------
+      const canvasEl = renderer.domElement;
+      let dragging = false;
+      let hovered = false;
+      let prev = { x: 0, y: 0 };
+
+      canvasEl.addEventListener('mouseenter', () => (hovered = true));
+      canvasEl.addEventListener('mouseleave', () => {
+        hovered = false;
+        dragging = false;
+      });
+      canvasEl.addEventListener('mousedown', (e) => {
+        dragging = true;
+        prev = { x: e.offsetX, y: e.offsetY };
+      });
+      window.addEventListener('mouseup', () => (dragging = false));
+      canvasEl.addEventListener('mousemove', (e) => {
+        if (dragging) {
+          group.rotation.y += (e.offsetX - prev.x) * 0.005;
+          group.rotation.x += (e.offsetY - prev.y) * 0.005;
+        }
+        prev = { x: e.offsetX, y: e.offsetY };
+      });
+      canvasEl.addEventListener(
+        'touchstart',
+        (e) => {
+          hovered = true;
+          dragging = true;
+          prev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        },
+        { passive: true }
+      );
+      canvasEl.addEventListener(
+        'touchmove',
+        (e) => {
+          if (!dragging) return;
+          group.rotation.y += (e.touches[0].clientX - prev.x) * 0.005;
+          group.rotation.x += (e.touches[0].clientY - prev.y) * 0.005;
+          prev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        },
+        { passive: true }
+      );
+      canvasEl.addEventListener('touchend', () => {
+        dragging = false;
+        hovered = false;
+      });
+
+      // --- render loop --------------------------------------------------------
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let rafId: number | null = null;
+      let onScreen = true;
+
+      function render() {
+        renderer.render(scene, camera);
+      }
+
+      const frame = () => {
+        if (!dragging && !hovered && !reduceMotion) {
+          group.rotation.y += 0.0022;
+          // Clouds drift a little faster than the surface beneath them.
+          cloudMesh.rotation.y += 0.0007;
+        }
+        render();
+        rafId = requestAnimationFrame(frame);
+      };
+      const play = () => {
+        if (rafId === null && onScreen && !document.hidden) rafId = requestAnimationFrame(frame);
+      };
+      const pause = () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      };
+
+      new IntersectionObserver(
+        ([entry]) => {
+          onScreen = entry.isIntersecting;
+          onScreen ? play() : pause();
+        },
+        { threshold: 0.01 }
+      ).observe(host);
+
+      document.addEventListener('visibilitychange', () => (document.hidden ? pause() : play()));
+
+      window.addEventListener(
+        'resize',
+        () => {
+          const w = host.clientWidth;
+          const h = host.clientHeight;
+          if (!w || !h) return;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+          render();
+        },
+        { passive: true }
+      );
+
+      window.addEventListener('pagehide', () => {
+        pause();
+        themeObserver.disconnect();
+        earthGeo.dispose();
+        cloudGeo.dispose();
+        atmoGeo.dispose();
+        earthMat.dispose();
+        cloudMat.dispose();
+        atmoMat.dispose();
+        textures.forEach((t) => t.dispose());
+        renderer.dispose();
+      });
+
+      play();
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          init();
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    io.observe(host);
+  }
+</script>

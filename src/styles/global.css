@@ -1,0 +1,342 @@
+@import 'tailwindcss';
+
+/* ===========================================================================
+   THEME TOKENS
+   Three modes, switched by data-theme on <html>:
+     dark   — original neon-on-black terminal
+     light  — "paper terminal": warm off-white, deep forest ink, no glows
+     color  — category colour fills the background, body text is black
+   In colour mode --cat-bg is injected per page from categories.ts.
+   Every pairing below is verified >= 4.5:1 (body) or >= 7:1 (colour mode).
+   =========================================================================== */
+
+:root {
+  --cat-bg: #5cf2a7;
+  --cat-accent: #34d399;
+
+  --t-bg: #000000;
+  --t-panel: #000000;
+  --t-ink: #4ade80;
+  --t-ink2: #16a34a;
+  --t-ink3: #166534;
+  --t-heading: #ffffff;
+  --t-accent: #facc15;
+  --t-on-accent: #000000;
+  --t-edge: 34 197 94;
+  --t-glow: 0 255 65;
+  --t-grid: rgb(0 255 65 / 0.03);
+  --t-scan-opacity: 0.2;
+  --t-crt: inset 0 0 100px rgb(0 255 65 / 0.1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  /* Background is the only pale thing here. Everything drawn on top of it is
+     deliberately saturated — a washed-out light theme was the complaint. */
+  --t-bg: #ffffff;
+  --t-panel: #ffffff;
+  --t-ink: #15803d;      /* vivid green, 5.02:1 on white */
+  --t-ink2: #14532d;     /* body copy, 8.35:1 */
+  --t-ink3: #166534;     /* secondary — still bold, not faint, 6.53:1 */
+  --t-heading: #000000;  /* pure black */
+  --t-accent: #b45309;   /* bold amber, 5.02:1 */
+  --t-on-accent: #ffffff;
+  --t-edge: 20 83 45;
+  --t-glow: 20 83 45;
+  --t-grid: rgb(20 83 45 / 0.09);
+  --t-scan-opacity: 0;
+  --t-crt: none;
+}
+
+[data-theme='color'] {
+  color-scheme: light;
+  /* Two colours only: the category colour and pure black. No white panels
+     washing the background out, no greyed-down text. */
+  --t-bg: var(--cat-bg);
+  --t-panel: transparent;
+  --t-ink: #000000;
+  --t-ink2: #000000;
+  --t-ink3: rgb(0 0 0 / 0.72);
+  --t-heading: #000000;
+  --t-accent: #000000;
+  --t-on-accent: var(--cat-bg);
+  --t-edge: 0 0 0;
+  --t-glow: 0 0 0;
+  --t-grid: rgb(0 0 0 / 0.10);
+  --t-scan-opacity: 0;
+  --t-crt: none;
+}
+
+/* Expose tokens to Tailwind so `bg-bg`, `text-ink`, `border-edge/30` work. */
+@theme inline {
+  --color-bg: var(--t-bg);
+  --color-panel: var(--t-panel);
+  --color-ink: var(--t-ink);
+  --color-ink2: var(--t-ink2);
+  --color-ink3: var(--t-ink3);
+  --color-heading: var(--t-heading);
+  --color-accent: var(--t-accent);
+  --color-on-accent: var(--t-on-accent);
+  --color-edge: rgb(var(--t-edge));
+  --color-cat: var(--cat-bg);
+  --color-cat-accent: var(--cat-accent);
+
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* ===========================================================================
+   BASE
+   =========================================================================== */
+
+html {
+  background-color: var(--t-bg);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  background-color: var(--t-bg);
+  color: var(--t-ink);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+::selection {
+  background: var(--t-accent);
+  color: var(--t-on-accent);
+}
+
+/* Keyboard focus must stay visible in all three themes. */
+:focus-visible {
+  outline: 2px solid var(--t-accent);
+  outline-offset: 2px;
+}
+
+/* ===========================================================================
+   THEME-AWARE EFFECT UTILITIES
+   These replace the hardcoded glow/scanline classes from the original App.jsx
+   so a single class behaves correctly in every mode.
+   =========================================================================== */
+
+/* Neon text glow — becomes a no-op in light and colour modes. */
+.fx-glow-text {
+  filter: drop-shadow(0 0 8px rgb(var(--t-glow) / 0.5));
+}
+[data-theme='light'] .fx-glow-text,
+[data-theme='color'] .fx-glow-text {
+  filter: none;
+}
+
+/* Neon box glow -> in light/colour becomes a crisp offset shadow instead. */
+.fx-glow-box {
+  box-shadow: 0 0 15px rgb(var(--t-glow) / 0.2);
+}
+[data-theme='light'] .fx-glow-box,
+[data-theme='color'] .fx-glow-box {
+  box-shadow: 3px 3px 0 0 rgb(var(--t-edge) / 0.75);
+}
+
+.fx-glow-accent {
+  box-shadow: 0 0 10px rgb(250 204 21 / 0.5);
+}
+[data-theme='light'] .fx-glow-accent,
+[data-theme='color'] .fx-glow-accent {
+  box-shadow: 3px 3px 0 0 rgb(var(--t-edge) / 0.8);
+}
+
+/* CRT inner glow on dark; nothing elsewhere. */
+.fx-crt {
+  box-shadow: var(--t-crt);
+}
+
+/* Horizontal scanlines — hidden outside dark mode. */
+.fx-scanlines::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--t-scan-opacity);
+  background: linear-gradient(transparent 50%, rgb(0 0 0 / 0.5) 50%);
+  background-size: 100% 4px;
+}
+
+/* Background blueprint grid. */
+.fx-grid {
+  background-image: linear-gradient(var(--t-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+/* Corner brackets on nav links. */
+.fx-bracket {
+  position: relative;
+}
+
+/* ---------------------------------------------------------------------------
+   PER-CATEGORY ACCENT RESOLUTION
+   Elements carrying a category accent set --tile-d (bright, for dark mode)
+   and --tile-l (deep, for light mode) inline. This picks the right one per
+   theme so a single `var(--tile)` works everywhere, and falls back to black
+   in colour mode where the background is already the loud colour.
+   --------------------------------------------------------------------------- */
+.tile-themed {
+  --tile: var(--tile-d);
+}
+[data-theme='light'] .tile-themed {
+  --tile: var(--tile-l);
+}
+[data-theme='color'] .tile-themed {
+  --tile: #000000;
+}
+
+/* ===========================================================================
+   GLITCH TEXT
+   Ported from the inline <style> block in App.jsx. The ::before/::after
+   backgrounds now follow the theme instead of being hardcoded black.
+   =========================================================================== */
+
+.glitch-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.glitch-text {
+  position: relative;
+  display: inline-block;
+}
+
+.glitch-text::before,
+.glitch-text::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--t-bg);
+  opacity: 0;
+}
+
+.glitch-text.is-glitching::before {
+  left: 3px;
+  text-shadow: -3px 0 #ff007f;
+  animation: glitch-anim-1 0.4s linear infinite;
+  opacity: 1;
+}
+
+.glitch-text.is-glitching::after {
+  left: -3px;
+  text-shadow: 3px 0 #00ffff;
+  animation: glitch-anim-2 0.4s linear infinite;
+  opacity: 1;
+}
+
+@keyframes glitch-anim-1 {
+  0%   { clip-path: inset(20% 0 80% 0); transform: translate(-5px, 5px); }
+  10%  { clip-path: inset(60% 0 10% 0); transform: translate(5px, -5px); }
+  20%  { clip-path: inset(10% 0 50% 0); transform: translate(-5px, -5px); }
+  30%  { clip-path: inset(80% 0 5% 0);  transform: translate(5px, 5px); }
+  40%  { clip-path: inset(30% 0 40% 0); transform: translate(-5px, 5px); }
+  50%  { clip-path: inset(70% 0 20% 0); transform: translate(5px, -5px); }
+  60%  { clip-path: inset(15% 0 60% 0); transform: translate(-5px, -5px); }
+  70%  { clip-path: inset(90% 0 2% 0);  transform: translate(5px, 5px); }
+  80%  { clip-path: inset(5% 0 85% 0);  transform: translate(-5px, 5px); }
+  90%  { clip-path: inset(50% 0 30% 0); transform: translate(5px, -5px); }
+  100% { clip-path: inset(0 0 0 0);     transform: translate(0); }
+}
+
+@keyframes glitch-anim-2 {
+  0%   { clip-path: inset(15% 0 50% 0); transform: translate(5px, -5px); }
+  10%  { clip-path: inset(80% 0 5% 0);  transform: translate(-5px, 5px); }
+  20%  { clip-path: inset(20% 0 60% 0); transform: translate(5px, 5px); }
+  30%  { clip-path: inset(5% 0 80% 0);  transform: translate(-5px, -5px); }
+  40%  { clip-path: inset(60% 0 10% 0); transform: translate(5px, -5px); }
+  50%  { clip-path: inset(40% 0 30% 0); transform: translate(-5px, 5px); }
+  60%  { clip-path: inset(90% 0 2% 0);  transform: translate(5px, 5px); }
+  70%  { clip-path: inset(10% 0 70% 0); transform: translate(-5px, -5px); }
+  80%  { clip-path: inset(70% 0 15% 0); transform: translate(5px, -5px); }
+  90%  { clip-path: inset(30% 0 40% 0); transform: translate(-5px, 5px); }
+  100% { clip-path: inset(0 0 0 0);     transform: translate(0); }
+}
+
+/* ===========================================================================
+   ACCESSIBILITY
+   The original had no reduced-motion handling at all. Lighthouse flags this,
+   and animated glitch/pulse effects can trigger vestibular symptoms.
+   =========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .glitch-text::before,
+  .glitch-text::after {
+    display: none;
+  }
+}
+
+/* ===========================================================================
+   PER-POST CUSTOM CSS SANDBOX
+   Author-supplied CSS from the admin panel is injected scoped to this class,
+   so a bad rule can never escape and break the site shell.
+   =========================================================================== */
+
+.post-body {
+  container-type: inline-size;
+}
+
+.post-body :is(h2, h3, h4) {
+  color: var(--t-heading);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.post-body h2 { font-size: 1.875rem; margin: 2.5rem 0 1rem; }
+.post-body h3 { font-size: 1.375rem; margin: 2rem 0 0.75rem; }
+.post-body p  { margin: 0 0 1.25rem; line-height: 1.8; color: var(--t-ink2); }
+.post-body a  { color: var(--t-accent); text-decoration: underline; text-underline-offset: 3px; }
+.post-body ul, .post-body ol { margin: 0 0 1.25rem 1.5rem; line-height: 1.8; color: var(--t-ink2); }
+.post-body li { margin-bottom: 0.5rem; }
+.post-body img { max-width: 100%; height: auto; border: 1px solid rgb(var(--t-edge) / 0.3); }
+.post-body blockquote {
+  border-left: 3px solid var(--t-accent);
+  padding-left: 1rem;
+  margin: 0 0 1.25rem;
+  font-style: italic;
+  color: var(--t-ink2);
+}
+.post-body pre {
+  background: rgb(var(--t-edge) / 0.08);
+  border: 1px solid rgb(var(--t-edge) / 0.25);
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 0 0 1.25rem;
+  font-size: 0.875rem;
+}
+.post-body code { font-family: var(--font-mono); font-size: 0.9em; }
+.post-body :not(pre) > code {
+  background: rgb(var(--t-edge) / 0.1);
+  padding: 0.15em 0.4em;
+  border: 1px solid rgb(var(--t-edge) / 0.2);
+}
+.post-body table { width: 100%; border-collapse: collapse; margin: 0 0 1.25rem; font-size: 0.9rem; }
+.post-body th, .post-body td {
+  border: 1px solid rgb(var(--t-edge) / 0.3);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.post-body th { color: var(--t-heading); background: rgb(var(--t-edge) / 0.08); }

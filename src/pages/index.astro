@@ -1,0 +1,233 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CategoryGrid from '../components/CategoryGrid.astro';
+import PostCard from '../components/PostCard.astro';
+import NeonCursorTrail from '../components/NeonCursorTrail.astro';
+import TerminalLiveFeed from '../components/TerminalLiveFeed.astro';
+import HackingGlobe from '../components/HackingGlobe.astro';
+import { SITE } from '../config/site';
+import { getPublishedPosts, getCategoryCounts } from '../lib/posts';
+
+const posts = await getPublishedPosts();
+const latest = posts.slice(0, 4);
+const counts = await getCategoryCounts();
+
+const GREETINGS = [
+  'स्वागत है',
+  'স্বাগতম',
+  'స్వాగతం',
+  'स्वागत आहे',
+  'நல்வரவு',
+  'WELCOME',
+  'BIENVENIDO',
+  'BIENVENUE',
+  'ДОБРО ПОЖАЛОВАТЬ',
+  'ようこそ',
+];
+---
+
+<BaseLayout
+  title={SITE.name}
+  description={SITE.description}
+  ogType="website"
+>
+  <!-- Decorative, framework-free. Both self-gate: the trail refuses to run
+       on touch devices or under reduced-motion, and the feed stays hidden
+       until a scan is started. -->
+  <NeonCursorTrail />
+  <TerminalLiveFeed />
+
+  <section class="relative pt-28 sm:pt-32 pb-16 sm:pb-20 px-4 sm:px-6 overflow-hidden">
+    <div class="absolute top-0 left-1/4 w-96 h-96 bg-ink/10 blur-[100px] rounded-full -z-10 motion-safe:animate-pulse"></div>
+    <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-accent/10 blur-[120px] rounded-full -z-10 motion-safe:animate-pulse [animation-delay:700ms]"></div>
+    <div class="fx-grid absolute inset-0 -z-20 pointer-events-none"></div>
+
+    <div class="max-w-7xl mx-auto text-center space-y-7 sm:space-y-8 mt-8 sm:mt-12">
+      <div class="flex flex-col items-center justify-center gap-3 mb-6 relative z-10">
+        <span
+          class="glitch-wrapper text-2xl sm:text-3xl md:text-4xl font-bold text-ink tracking-wider font-sans fx-glow-text"
+        >
+          <span id="greeting" class="glitch-text" data-text={GREETINGS[0]}>{GREETINGS[0]}</span>
+        </span>
+        <div
+          class="text-[11px] sm:text-sm text-ink2 font-mono flex items-center bg-panel px-3 sm:px-4 py-1.5 border border-edge/40 mt-3 max-w-full"
+        >
+          <span class="text-ink3 mr-2 shrink-0">root@terminal:~$</span>
+          <span class="lowercase truncate">have a look into my website</span>
+          <span class="inline-block w-2 h-4 bg-ink ml-1.5 opacity-70 shrink-0" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <button
+        id="scan-btn"
+        type="button"
+        aria-pressed="false"
+        class="inline-block px-4 py-1.5 border border-edge/50 text-xs sm:text-sm font-medium mb-4 uppercase tracking-widest fx-glow-box transition-all cursor-pointer hover:bg-ink/10 active:scale-95 text-accent bg-panel max-w-full"
+      >
+        <span id="scan-label">&gt; Click here to initialize scan sequence...</span>
+      </button>
+
+      <h1
+        class="text-4xl sm:text-5xl md:text-7xl font-black tracking-tighter max-w-4xl mx-auto leading-[1.05] uppercase relative z-10 text-heading text-balance"
+      >
+        KNOWLEDGE{' '}
+        <span class="glitch-wrapper font-normal">
+          <span id="h1-glitch" class="glitch-text text-accent fx-glow-text" data-text="UNLOCKED">
+            UNLOCKED
+          </span>
+        </span>.
+      </h1>
+
+      <p
+        class="text-base sm:text-lg md:text-xl text-ink2 max-w-2xl mx-auto leading-relaxed border-l-2 border-accent pl-4 text-left relative z-10 font-sans"
+      >
+        A classified terminal exploring History, Tech, Space, Programming, and the
+        fundamental theories governing our reality.
+      </p>
+
+      <div class="flex items-center justify-center pt-4 relative z-10">
+        <form action="/search" method="get" class="relative group w-full max-w-md" role="search">
+          <label for="q" class="sr-only">Search the archive</label>
+          <svg
+            class="absolute left-4 top-1/2 -translate-y-1/2 text-ink3 w-5 h-5 pointer-events-none"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          >
+            <polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <input
+            id="q"
+            name="q"
+            type="search"
+            placeholder="Enter query or command..."
+            class="w-full bg-panel border border-edge/50 py-3.5 pl-12 pr-6 focus:outline-none focus:border-accent transition-all placeholder:text-ink3 text-ink font-mono rounded-none"
+          />
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <CategoryGrid counts={counts} />
+
+  {
+    latest.length > 0 && (
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-24">
+        <div class="flex justify-between items-end mb-8 border-b border-edge/30 pb-4">
+          <h2 class="text-2xl sm:text-3xl font-bold text-heading">LATEST_ENTRIES</h2>
+          <a href="/archive" class="text-accent font-bold font-mono text-sm hover:underline">
+            [ ALL ]
+          </a>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          {latest.map((post) => (
+            <PostCard post={post} showCategory />
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section
+    class="fx-crt bg-bg border-t border-edge/50 py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden z-10 font-sans"
+  >
+    <div class="max-w-7xl mx-auto relative z-10">
+      <div class="flex flex-col md:flex-row gap-10 md:gap-12 items-center">
+        <div class="w-full md:w-1/2">
+          <div
+            class="relative aspect-video border-2 border-edge/30 overflow-hidden bg-bg group hover:border-accent transition-colors duration-300"
+          >
+            <HackingGlobe />
+          </div>
+        </div>
+        <div class="w-full md:w-1/2 space-y-5">
+          <span
+            class="inline-block text-accent font-bold tracking-widest uppercase text-xs sm:text-sm border border-edge/40 px-3 py-1 bg-accent/10 font-mono"
+          >
+            &gt; DECRYPTED_FILE
+          </span>
+          <h2
+            class="text-2xl sm:text-3xl md:text-4xl font-black leading-tight text-heading uppercase tracking-tight text-balance"
+          >
+            Mapping the systems that run the world
+          </h2>
+          <p class="text-sm sm:text-base text-ink2 leading-relaxed font-mono">
+            [LOG_ENTRY_802]: Correlating historical cycles with present-day
+            geopolitical and technological shifts — tracing how the architecture
+            of power, computation and information actually gets built, and who
+            builds it.
+          </p>
+          <div class="flex items-center gap-4 pt-4 border-t border-edge/30 mt-4">
+            <div
+              class="w-12 h-12 shrink-0 border border-edge bg-panel flex items-center justify-center text-ink font-bold"
+              aria-hidden="true"
+            >
+              {SITE.authorInitials}
+            </div>
+            <div>
+              <p class="font-bold text-accent">{SITE.author}</p>
+              <p class="text-xs text-ink3 uppercase tracking-widest font-mono">
+                {SITE.authorRole}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline define:vars={{ GREETINGS }}>
+  (function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var greeting = document.getElementById('greeting');
+    var h1 = document.getElementById('h1-glitch');
+    var btn = document.getElementById('scan-btn');
+    var label = document.getElementById('scan-label');
+
+    // --- scan toggle: broadcasts to the TerminalLiveFeed island -----------
+    var scanning = false;
+    btn.addEventListener('click', function () {
+      scanning = !scanning;
+      btn.setAttribute('aria-pressed', String(scanning));
+      label.textContent = scanning
+        ? '> Click here to terminate scan sequence...'
+        : '> Click here to initialize scan sequence...';
+      btn.classList.toggle('text-accent', !scanning);
+      btn.classList.toggle('text-ink', scanning);
+      window.dispatchEvent(new CustomEvent('ck:scan', { detail: scanning }));
+    });
+
+    if (reduce) return;
+
+    // --- greeting cycling, synced to the glitch burst ---------------------
+    var i = 0;
+    var timer = null;
+
+    function tick() {
+      greeting.classList.add('is-glitching');
+      h1.classList.add('is-glitching');
+      setTimeout(function () {
+        greeting.classList.remove('is-glitching');
+        h1.classList.remove('is-glitching');
+        i = (i + 1) % GREETINGS.length;
+        greeting.textContent = GREETINGS[i];
+        greeting.setAttribute('data-text', GREETINGS[i]);
+      }, 400);
+    }
+
+    function start() {
+      if (!timer) timer = setInterval(tick, 2500);
+    }
+    function stop() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    start();
+    // Don't burn cycles animating a page nobody is looking at.
+    document.addEventListener('visibilitychange', function () {
+      document.hidden ? stop() : start();
+    });
+  })();
+</script>

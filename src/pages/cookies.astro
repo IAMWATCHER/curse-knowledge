@@ -1,0 +1,44 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<PageLayout
+  title="Cookie Matrix"
+  heading="Cookie Matrix"
+  meta="Last updated 24 December 2026"
+  description={`Cookies and local storage used by ${SITE.name} — currently none for tracking.`}
+>
+  <p>
+    This site sets <strong>no cookies</strong>. There is no consent banner because
+    there is nothing to consent to.
+  </p>
+
+  <h2>What is stored locally</h2>
+  <table>
+    <thead>
+      <tr><th>Key</th><th>Type</th><th>Purpose</th><th>Expires</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>ck-theme</code></td>
+        <td>localStorage</td>
+        <td>Remembers whether you chose the dark, light or colour theme</td>
+        <td>Until you clear site data</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    This is not a cookie and is never transmitted to any server. It exists purely so
+    the site does not forget your theme between visits.
+  </p>
+
+  <h2>If that changes</h2>
+  <p>
+    <!-- TODO(Nikesh): update this table when reader accounts ship — a session
+         cookie will be required at that point. -->
+    If a feature is added that needs a cookie, this page and the
+    <a href="/privacy">privacy policy</a> will be updated before it goes live.
+  </p>
+</PageLayout>

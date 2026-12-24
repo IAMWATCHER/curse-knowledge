@@ -1,0 +1,110 @@
+---
+/**
+ * Three-way theme switcher: dark -> light -> color.
+ * Implemented in vanilla JS rather than React so that pages which don't
+ * otherwise need React (category pages, post pages) ship zero framework JS.
+ */
+---
+
+<div
+  class="flex items-center border border-edge/40 bg-panel"
+  role="radiogroup"
+  aria-label="Colour theme"
+>
+  <button
+    type="button"
+    data-theme-btn="dark"
+    role="radio"
+    aria-checked="true"
+    aria-label="Dark terminal theme"
+    title="Dark"
+    class="theme-btn px-2 sm:px-2.5 py-1.5 text-ink2 transition-colors hover:text-accent"
+  >
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    data-theme-btn="light"
+    role="radio"
+    aria-checked="false"
+    aria-label="Light paper theme"
+    title="Light"
+    class="theme-btn px-2 sm:px-2.5 py-1.5 text-ink2 transition-colors hover:text-accent border-x border-edge/40"
+  >
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    data-theme-btn="color"
+    role="radio"
+    aria-checked="false"
+    aria-label="Category colour theme"
+    title="Colour"
+    class="theme-btn px-2 sm:px-2.5 py-1.5 text-ink2 transition-colors hover:text-accent"
+  >
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"></path>
+    </svg>
+  </button>
+</div>
+
+<script is:inline>
+  (function () {
+    var KEY = 'ck-theme';
+    var root = document.documentElement;
+    var buttons = Array.prototype.slice.call(
+      document.querySelectorAll('[data-theme-btn]')
+    );
+
+    function paint(theme) {
+      root.setAttribute('data-theme', theme);
+      buttons.forEach(function (b) {
+        var on = b.getAttribute('data-theme-btn') === theme;
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.classList.toggle('text-accent', on);
+        b.classList.toggle('text-ink2', !on);
+        b.classList.toggle('bg-edge/10', on);
+      });
+      // Keep the browser chrome colour in step with the page.
+      var meta = document.getElementById('theme-color-meta');
+      if (meta) {
+        var bg = getComputedStyle(root).getPropertyValue('--t-bg').trim();
+        if (bg) meta.setAttribute('content', bg);
+      }
+    }
+
+    function set(theme) {
+      try {
+        localStorage.setItem(KEY, theme);
+      } catch (e) {
+        /* private browsing — theme simply won't persist */
+      }
+      paint(theme);
+    }
+
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        set(b.getAttribute('data-theme-btn'));
+      });
+    });
+
+    // Reflect whatever the inline boot script already applied.
+    paint(root.getAttribute('data-theme') || 'dark');
+
+    // Keep multiple tabs in sync.
+    window.addEventListener('storage', function (e) {
+      if (e.key === KEY && e.newValue) paint(e.newValue);
+    });
+  })();
+</script>

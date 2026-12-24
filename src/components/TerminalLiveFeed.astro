@@ -1,0 +1,148 @@
+---
+/**
+ * Global statistics scan panel.
+ *
+ * Figures come from src/lib/globalStats.ts, where each one is anchored to a
+ * dated published baseline and extrapolated forward. See that file for why.
+ *
+ *  - 10 Hz interval, not a per-frame re-render.
+ *  - Formatters built once and reused.
+ *  - Rows built once; only the value text node changes per tick.
+ *  - Hidden below lg (it is 320px wide and fixed).
+ *  - Pauses while the tab is hidden.
+ *  - Driven by the ck:scan event so the hero headline stays static HTML.
+ */
+---
+
+<div
+  id="ck-feed"
+  aria-hidden="true"
+  hidden
+  class="lg:flex fixed top-32 left-4 bottom-8 w-80 z-40 flex-col justify-start overflow-hidden pointer-events-none fx-glow-text"
+>
+  <div class="absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-bg to-transparent z-10"></div>
+  <div
+    id="ck-feed-rows"
+    class="flex flex-col gap-1 text-[10px] leading-tight font-mono text-ink mt-8 relative z-0"
+  >
+  </div>
+</div>
+
+<script>
+  import { GLOBAL_STATS, evaluate } from '../lib/globalStats';
+
+  const FORMATTERS = new Map<number, Intl.NumberFormat>();
+  for (const s of GLOBAL_STATS) {
+    const d = s.decimals ?? 0;
+    if (!FORMATTERS.has(d)) {
+      FORMATTERS.set(
+        d,
+        new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: d,
+          maximumFractionDigits: d,
+        })
+      );
+    }
+  }
+
+  const BOOT = [
+    '> ROOT_ACCESS_GRANTED',
+    '> ESTABLISHING_SECURE_DATALINK...',
+    '> EXTRAPOLATING_FROM_BASELINES [OK]',
+  ];
+  const UPDATE_MS = 100;
+  const TYPE_MS = 80;
+
+  const root = document.getElementById('ck-feed');
+  const rowsEl = document.getElementById('ck-feed-rows');
+
+  if (root && rowsEl) {
+    const valueNodes = new Map<string, HTMLElement>();
+    let tickTimer: number | null = null;
+    let typeTimer: number | null = null;
+    let revealed = 0;
+    let scanning = false;
+
+    const buildRow = (stat: (typeof GLOBAL_STATS)[number]) => {
+      const row = document.createElement('div');
+      row.className = 'flex justify-between gap-2 border-b border-edge/20 pb-0.5';
+      row.title = stat.source;
+
+      const label = document.createElement('span');
+      label.className = 'opacity-80 truncate';
+      label.textContent = `[${stat.label}]`;
+
+      const value = document.createElement('span');
+      value.className = 'font-bold shrink-0';
+
+      row.append(label, value);
+      valueNodes.set(stat.id, value);
+      return row;
+    };
+
+    const update = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      for (const stat of GLOBAL_STATS) {
+        const node = valueNodes.get(stat.id);
+        if (!node) continue;
+        const v = FORMATTERS.get(stat.decimals ?? 0)!.format(evaluate(stat, now));
+        node.textContent = stat.unit === '$' ? `$${v}` : `${v}${stat.unit}`;
+      }
+    };
+
+    const addFooter = () => {
+      const f = document.createElement('div');
+      f.className = 'text-ink3 mt-2 opacity-70';
+      f.textContent = '> MODELLED FROM PUBLISHED BASELINES — NOT LIVE TELEMETRY';
+      rowsEl.appendChild(f);
+    };
+
+    const typeNext = () => {
+      if (!scanning) return;
+      if (revealed < BOOT.length) {
+        const line = document.createElement('div');
+        line.className = revealed === BOOT.length - 1 ? 'text-accent mb-2' : 'text-accent';
+        line.textContent = BOOT[revealed];
+        rowsEl.appendChild(line);
+      } else {
+        const stat = GLOBAL_STATS[revealed - BOOT.length];
+        if (stat) rowsEl.appendChild(buildRow(stat));
+      }
+      revealed++;
+      update();
+      if (revealed < BOOT.length + GLOBAL_STATS.length) {
+        typeTimer = window.setTimeout(typeNext, TYPE_MS);
+      } else {
+        typeTimer = null;
+        addFooter();
+      }
+    };
+
+    const stop = () => {
+      scanning = false;
+      if (tickTimer !== null) clearInterval(tickTimer);
+      if (typeTimer !== null) clearTimeout(typeTimer);
+      tickTimer = null;
+      typeTimer = null;
+      revealed = 0;
+      valueNodes.clear();
+      rowsEl.replaceChildren();
+      root.hidden = true;
+    };
+
+    const startScan = () => {
+      scanning = true;
+      root.hidden = false;
+      revealed = 0;
+      valueNodes.clear();
+      rowsEl.replaceChildren();
+      typeNext();
+      tickTimer = window.setInterval(update, UPDATE_MS);
+    };
+
+    window.addEventListener('ck:scan', ((e: CustomEvent<boolean>) => {
+      e.detail ? startScan() : stop();
+    }) as EventListener);
+  }
+</script>

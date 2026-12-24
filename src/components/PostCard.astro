@@ -1,0 +1,81 @@
+---
+import { Image } from 'astro:assets';
+import type { Post } from '../lib/posts';
+import { categoryOf, formatDate, isoDate, postUrl } from '../lib/posts';
+
+interface Props {
+  post: Post;
+  /** Show the category chip — useful on /archive, redundant on a category page */
+  showCategory?: boolean;
+}
+
+const { post, showCategory = false } = Astro.props;
+const cat = categoryOf(post);
+const href = postUrl(post);
+---
+
+<article
+  class="post-card tile-themed group relative bg-panel border border-edge/30 transition-all duration-300 hover:border-accent"
+  style={`--tile-d:${cat.accentDark};--tile-l:${cat.accentLight};`}
+>
+  <a
+    href={href}
+    class="flex flex-col sm:flex-row gap-4 sm:gap-5 p-4 sm:p-5"
+  >
+    {
+      post.data.heroImage && (
+        <div class="shrink-0 w-full sm:w-40 lg:w-52 aspect-video sm:aspect-4/3 overflow-hidden border border-edge/30 bg-bg">
+          <Image
+            src={post.data.heroImage}
+            alt={post.data.heroAlt ?? ''}
+            width={416}
+            height={312}
+            loading="lazy"
+            decoding="async"
+            class="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          />
+        </div>
+      )
+    }
+
+    <div class="min-w-0 flex-1 flex flex-col">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-[11px] font-mono uppercase tracking-widest">
+        <time datetime={isoDate(post.data.publishedAt)} class="text-ink3">
+          {formatDate(post.data.publishedAt)}
+        </time>
+        {
+          showCategory && (
+            <span class="post-chip border px-1.5 py-0.5">{cat.shortLabel}</span>
+          )
+        }
+      </div>
+
+      <h3 class="text-lg sm:text-xl font-bold text-heading leading-snug mb-2 text-balance group-hover:text-accent transition-colors">
+        {post.data.title}
+      </h3>
+
+      <p class="text-sm text-ink2 leading-relaxed font-sans line-clamp-3">
+        {post.data.description}
+      </p>
+
+      <span
+        class="mt-3 inline-flex items-center gap-1.5 text-xs font-bold font-mono uppercase tracking-widest text-accent"
+      >
+        Read file
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6"></path>
+        </svg>
+      </span>
+    </div>
+  </a>
+</article>
+
+<style>
+  .post-card .post-chip {
+    color: var(--tile);
+    border-color: color-mix(in srgb, var(--tile) 40%, transparent);
+  }
+  :global([data-theme='color']) .post-card .post-chip {
+    border-color: rgb(0 0 0 / 0.4);
+  }
+</style>

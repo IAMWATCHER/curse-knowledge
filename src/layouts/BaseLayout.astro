@@ -1,0 +1,145 @@
+---
+import '../styles/global.css';
+import { SITE } from '../config/site';
+import { DEFAULT_COLOR_BG, type Category } from '../config/categories';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Absolute or root-relative path to the social share image */
+  image?: string;
+  /** 'website' for listings, 'article' for posts */
+  ogType?: 'website' | 'article';
+  /** Category drives the COLOR-mode background for this page */
+  category?: Category;
+  /** Keep admin and utility pages out of the index */
+  noindex?: boolean;
+  /** Extra JSON-LD objects to emit */
+  jsonLd?: Record<string, unknown>[];
+  publishedAt?: string;
+  updatedAt?: string;
+}
+
+const {
+  title,
+  description = SITE.description,
+  image = SITE.defaultImage,
+  ogType = 'website',
+  category,
+  noindex = false,
+  jsonLd = [],
+  publishedAt,
+  updatedAt,
+} = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const ogImage = new URL(image, SITE.url).href;
+const fullTitle = title === SITE.name ? title : `${title} | ${SITE.name}`;
+
+const catBg = category?.colorBg ?? DEFAULT_COLOR_BG;
+const catAccentDark = category?.accentDark ?? '#34d399';
+
+/** Site-level structured data, present on every page. */
+const baseJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  url: SITE.url,
+  description: SITE.description,
+  inLanguage: SITE.lang,
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/search?q={q}` },
+    'query-input': 'required name=q',
+  },
+};
+---
+
+<!doctype html>
+<html lang={SITE.lang} data-theme="dark" style={`--cat-bg:${catBg};--cat-accent:${catAccentDark};`}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {!noindex && <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />}
+
+    <!-- Open Graph -->
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:locale" content={SITE.locale} />
+    {publishedAt && <meta property="article:published_time" content={publishedAt} />}
+    {updatedAt && <meta property="article:modified_time" content={updatedAt} />}
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <meta name="theme-color" content="#000000" id="theme-color-meta" />
+    <meta name="generator" content={Astro.generator} />
+
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} RSS`} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <!-- Self-hosted fonts, so no request ever leaves for Google Fonts.
+         Visitor IPs staying off third-party servers is part of the privacy goal. -->
+    <link rel="preconnect" href="/" />
+
+    <!-- Pages can inject extra <head> content here (e.g. per-post scoped CSS) -->
+    <slot name="head" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(baseJsonLd)} />
+    {jsonLd.map((obj) => (
+      <script type="application/ld+json" set:html={JSON.stringify(obj)} />
+    ))}
+
+    <!-- THEME BOOT. Must run before first paint or the page flashes the wrong
+         theme. Kept inline and synchronous on purpose. -->
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('ck-theme');
+          var valid = stored === 'dark' || stored === 'light' || stored === 'color';
+          var theme = valid ? stored : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.getElementById('theme-color-meta');
+          if (meta) {
+            var cs = getComputedStyle(document.documentElement);
+            meta.setAttribute('content', cs.getPropertyValue('--t-bg').trim() || '#000000');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+  </head>
+
+  <body class="font-mono antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:bg-accent focus:text-on-accent focus:px-4 focus:py-2 focus:font-bold"
+    >
+      Skip to content
+    </a>
+
+    <Nav />
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <Footer />
+  </body>
+</html>

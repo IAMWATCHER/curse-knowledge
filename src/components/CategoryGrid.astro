@@ -1,0 +1,174 @@
+---
+import { ArrowUpRight } from 'lucide-react';
+import { CATEGORIES } from '../config/categories';
+
+interface Props {
+  counts?: Record<string, number>;
+}
+const { counts = {} } = Astro.props;
+---
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-24 sm:pb-32 mt-12 relative z-10 font-sans">
+  <div
+    class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-10 border-b border-edge/30 pb-4"
+  >
+    <div>
+      <h2 class="text-2xl sm:text-3xl font-bold mb-2 text-heading">ACCESS_MODULES</h2>
+      <p class="text-ink2 font-mono text-sm">Select an execution path to proceed</p>
+    </div>
+    <a
+      href="/archive"
+      class="inline-flex items-center gap-2 text-accent font-bold hover:gap-3 transition-all font-mono text-sm shrink-0"
+    >
+      [ RECENTLY POSTED ]
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+  </div>
+
+  <!-- The original dimmed sibling tiles with React state on mouseenter.
+       Done here with CSS :has() instead — identical effect, no JS. -->
+  <div class="cat-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 auto-rows-auto sm:auto-rows-[minmax(180px,auto)]">
+    {
+      CATEGORIES.map((cat) => {
+        const Icon = cat.icon;
+        const count = counts[cat.slug] ?? 0;
+        return (
+          <a
+            href={`/category/${cat.slug}/`}
+            class={`cat-tile tile-themed relative overflow-hidden group transition-all duration-300 bg-panel border border-edge/30 min-h-[170px] sm:min-h-0 ${cat.size}`}
+            style={`--tile-d:${cat.accentDark};--tile-l:${cat.accentLight};`}
+            aria-label={`${cat.label} — ${count} ${count === 1 ? 'post' : 'posts'}`}
+          >
+            <div
+              class={`tile-wash absolute inset-0 bg-gradient-to-br ${cat.gradient} opacity-20 sm:opacity-5 group-hover:opacity-20 transition-opacity duration-500`}
+            />
+            <div class="fx-scanlines absolute inset-0 pointer-events-none" />
+
+            <div class="relative h-full p-5 sm:p-6 flex flex-col justify-between z-10 gap-4">
+              <div class="flex items-start justify-between gap-2">
+                <span class="tile-icon w-11 h-11 sm:w-12 sm:h-12 shrink-0 flex items-center justify-center bg-bg/50 border border-edge/50 transition-all duration-300">
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+                </span>
+                {count > 0 && (
+                  <span class="tile-count text-[10px] font-mono text-ink3 border border-edge/30 px-1.5 py-0.5 tracking-widest shrink-0">
+                    {String(count).padStart(2, '0')}
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h3 class="tile-title text-base sm:text-lg lg:text-xl font-bold flex items-start gap-2 uppercase tracking-wider transition-colors duration-300 text-balance">
+                  <span>{cat.label}</span>
+                  <ArrowUpRight
+                    className="w-4 h-4 shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-all transform translate-y-2 group-hover:translate-y-0"
+                    aria-hidden="true"
+                  />
+                </h3>
+                <p class="tile-desc text-xs mt-2 transition-colors duration-300 font-mono text-ink3 group-hover:text-ink2">
+                  {cat.desc}
+                </p>
+              </div>
+            </div>
+
+            <div class="tile-ring absolute top-0 right-0 w-32 h-32 border rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-700 opacity-0 group-hover:opacity-100" />
+          </a>
+        );
+      })
+    }
+  </div>
+</section>
+
+<style>
+  /* Per-tile accent, fed by the --tile custom property set inline above. */
+  .cat-tile .tile-icon { color: var(--tile); }
+  .cat-tile .tile-title { color: var(--tile); }
+  .cat-tile .tile-ring { border-color: color-mix(in srgb, var(--tile) 20%, transparent); }
+
+  .cat-tile:hover { border-color: var(--tile); }
+
+  /* In DARK mode the desktop tiles sit in terminal green until hovered,
+     as in the original. In LIGHT mode every tile shows its own category
+     colour straight away, which is what makes the page read as coloured
+     rather than uniformly green. */
+  @media (min-width: 640px) {
+    :global([data-theme='dark']) .cat-tile .tile-icon {
+      color: var(--color-ink);
+      border-color: color-mix(in srgb, var(--color-ink) 45%, transparent);
+    }
+    :global([data-theme='dark']) .cat-tile .tile-title { color: var(--color-ink); }
+    :global([data-theme='dark']) .cat-tile:hover .tile-icon { color: var(--tile); border-color: var(--tile); }
+    :global([data-theme='dark']) .cat-tile:hover .tile-title { color: var(--tile); }
+  }
+
+  /* LIGHT MODE: bold, not washed.
+     A 5% gradient over white reads as nothing, so the wash is raised a long
+     way and the border becomes a solid 2px in the category colour. The page
+     background stays pure white; everything drawn on it is saturated. */
+  :global([data-theme='light']) .cat-tile {
+    border-width: 2px;
+    border-color: var(--tile);
+  }
+  :global([data-theme='light']) .cat-tile .tile-wash {
+    opacity: 0.26;
+  }
+  :global([data-theme='light']) .cat-tile:hover .tile-wash {
+    opacity: 0.42;
+  }
+  :global([data-theme='light']) .cat-tile .tile-icon {
+    border-width: 2px;
+    border-color: var(--tile);
+    background: #ffffff;
+  }
+  :global([data-theme='light']) .cat-tile .tile-title {
+    color: var(--tile);
+  }
+  /* Terminal green on a lavender or rose tint clashes. Body copy inside a
+     coloured tile goes near-black, which reads cleanly on every tint. */
+  :global([data-theme='light']) .cat-tile .tile-desc,
+  :global([data-theme='light']) .cat-tile:hover .tile-desc {
+    color: rgb(0 0 0 / 0.78);
+  }
+  :global([data-theme='light']) .cat-tile .tile-count {
+    color: var(--tile);
+    border-color: color-mix(in srgb, var(--tile) 55%, transparent);
+  }
+
+  /* COLOUR MODE: pure category colour and pure black, nothing in between. */
+  :global([data-theme='color']) .cat-tile .tile-wash {
+    opacity: 0;
+  }
+  :global([data-theme='color']) .cat-tile {
+    border-width: 2px;
+    border-color: #000000;
+  }
+  :global([data-theme='color']) .cat-tile .tile-icon {
+    border-width: 2px;
+    border-color: #000000;
+    background: transparent;
+  }
+  :global([data-theme='color']) .cat-tile .tile-desc,
+  :global([data-theme='color']) .cat-tile:hover .tile-desc {
+    color: #000000;
+  }
+  :global([data-theme='color']) .cat-tile .tile-count {
+    color: #000000;
+    border-color: rgb(0 0 0 / 0.6);
+  }
+
+  /* Dim the siblings of whichever tile is hovered. */
+  @media (hover: hover) {
+    .cat-grid:has(> .cat-tile:hover) > .cat-tile:not(:hover) {
+      opacity: 0.3;
+      filter: grayscale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cat-grid:has(> .cat-tile:hover) > .cat-tile:not(:hover) {
+      opacity: 1;
+      filter: none;
+    }
+  }
+
+
+</style>

@@ -1,0 +1,39 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<PageLayout
+  title="Legal Disclaimer"
+  heading="Legal Disclaimer"
+  meta="Last updated 24 December 2026"
+  description={`Editorial and legal disclaimer for ${SITE.name}.`}
+>
+  <h2>Informational purposes only</h2>
+  <p>
+    Everything published here is for general information. It is not professional
+    advice of any kind — not legal, medical, financial, or engineering advice —
+    and should not be relied on as a substitute for a qualified professional.
+  </p>
+
+  <h2>Accuracy</h2>
+  <p>
+    Posts are researched and sourced, but errors happen, and facts go out of date.
+    Where a claim is disputed among people who study it, that is stated rather than
+    resolved by assertion. If you find a mistake, please
+    <a href="/contact">report it</a> — corrections are made in place with a note.
+  </p>
+
+  <h2>Opinion and analysis</h2>
+  <p>
+    Some material is analysis rather than reporting. Where a conclusion is the
+    author's own reading rather than established fact, it is written as such.
+  </p>
+
+  <h2>Third-party content</h2>
+  <p>
+    Quotations, data and images from other sources remain the property of their
+    owners and are used for commentary and criticism. If you hold rights to
+    material used here and object to its use, get in touch and it will be removed.
+  </p>
+</PageLayout>
