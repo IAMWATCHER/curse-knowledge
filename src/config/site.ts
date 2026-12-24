@@ -4,8 +4,12 @@
  */
 
 export const SITE = {
-  /** No trailing slash. Update this one line when the real domain is live. */
-  url: 'https://curse-knowledge.pages.dev',
+  /**
+   * No trailing slash. THIS ONE LINE drives every canonical tag, the
+   * sitemap, the RSS feed and all og:/twitter: URLs. Change it the moment a
+   * custom domain goes live, or search engines index the wrong hostname.
+   */
+  url: 'https://curse-knowledge.curseknowledge.workers.dev',
   name: 'CURSE_KNOWLEDGE',
   /** Shown in <title> suffix and structured data */
   shortName: 'CURSE_KNOWLEDGE',
