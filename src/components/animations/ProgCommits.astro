@@ -1,0 +1,35 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** A commit graph: a trunk, branches diverging and merging back. */
+const W = 1000, H = 620;
+const LANES = [H / 2, H / 2 - 150, H / 2 + 150, H / 2 - 290];
+const trunk = Array.from({ length: 13 }, (_, i) => 80 + (i * (W - 160)) / 12);
+const branches = [
+  { lane: 1, from: 2, to: 7 }, { lane: 2, from: 4, to: 10 },
+  { lane: 3, from: 5, to: 8 }, { lane: 1, from: 8, to: 11 },
+];
+const curve = (x1: number, y1: number, x2: number, y2: number) =>
+  `M ${x1} ${y1} C ${x1 + 46} ${y1}, ${x2 - 46} ${y2}, ${x2} ${y2}`;
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g id="geo-commits">
+      <line x1="80" y1={LANES[0]} x2={W - 80} y2={LANES[0]} stroke-width="3.5" />
+      {branches.map((b) => (
+        <g>
+          <path d={curve(trunk[b.from], LANES[0], trunk[b.from + 1], LANES[b.lane])} fill="none" stroke-width="3" />
+          <line x1={trunk[b.from + 1]} y1={LANES[b.lane]} x2={trunk[b.to - 1]} y2={LANES[b.lane]} stroke-width="3" />
+          <path d={curve(trunk[b.to - 1], LANES[b.lane], trunk[b.to], LANES[0])} fill="none" stroke-width="3" />
+          {trunk.slice(b.from + 1, b.to).map((x) => <circle cx={x} cy={LANES[b.lane]} r="7" />)}
+        </g>
+      ))}
+      {trunk.map((x) => <circle cx={x} cy={LANES[0]} r="9" />)}
+    </g>
+  </svg>
+  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-commits" /></svg>
+  <span class="ck-beam"></span>
+</Shell>

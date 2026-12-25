@@ -1,0 +1,39 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Three sets drifting together. The circles are translucent fills, so where
+ *  they overlap the colour simply accumulates — the shared region brightens on
+ *  its own, with no mask and no extra geometry. */
+const W = 1000, H = 620;
+const CX = W / 2, CY = H / 2, R = 190;
+const sets = [
+  { dx: -300, dy: -170, x: CX - 110, y: CY - 65, label: 'CLAIM' },
+  { dx: 320, dy: -150, x: CX + 110, y: CY - 65, label: 'EVIDENCE' },
+  { dx: 0, dy: 330, x: CX, y: CY + 125, label: 'WHAT HOLDS' },
+];
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {sets.map((s, i) => (
+      <g class="mv-set" style={`--dx:${s.dx}px;--dy:${s.dy}px;--i:${i}`}>
+        <circle cx={s.x} cy={s.y} r={R} fill="var(--tile)" fill-opacity="0.2" stroke="var(--tile)" stroke-width="2" />
+      </g>
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .mv-set {
+    opacity: 0;
+    animation: mv-in 2.4s cubic-bezier(.25,.8,.3,1) forwards;
+    animation-delay: calc(var(--i) * 0.12s);
+  }
+  @keyframes mv-in {
+    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) }
+    30% { opacity: 1 }
+    100% { opacity: 1; transform: translate(0, 0) }
+  }
+</style>

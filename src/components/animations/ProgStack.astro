@@ -1,0 +1,38 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Frames pushing down depth-first, then the deepest unwinding back off —
+ *  the shape of recursion, in one translate per frame. */
+const W = 1000, H = 620;
+const frames = Array.from({ length: 8 }, (_, i) => ({
+  i, x: 150 + i * 26, y: 70 + i * 62, w: W - 300 - i * 52,
+}));
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {frames.map((f) => (
+      <g class="ps-frame" style={`--i:${f.i};--out:${(frames.length - 1 - f.i) * 0.09}s`}>
+        <rect x={f.x} y={f.y} width={f.w} height="46" fill="none" stroke="var(--tile)" stroke-width="2.5" />
+        <line x1={f.x + 14} y1={f.y + 23} x2={f.x + 14 + Math.min(120, f.w - 40)} y2={f.y + 23}
+          stroke="var(--tile)" stroke-width="3" opacity="0.55" />
+        <circle cx={f.x + f.w - 18} cy={f.y + 23} r="5" fill="var(--tile)" />
+      </g>
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .ps-frame {
+    opacity: 0;
+    filter: drop-shadow(0 0 5px var(--tile));
+    animation:
+      ps-push .5s cubic-bezier(.2,.9,.3,1) forwards,
+      ps-pop .45s ease-in forwards;
+    animation-delay: calc(var(--i) * 0.13s), calc(1.75s + var(--out));
+  }
+  @keyframes ps-push { from { opacity: 0; transform: translate(-30px, -22px) } to { opacity: 1; transform: translate(0, 0) } }
+  @keyframes ps-pop { to { opacity: .12; transform: translate(26px, -18px) } }
+</style>

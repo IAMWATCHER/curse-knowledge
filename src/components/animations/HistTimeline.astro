@@ -1,0 +1,44 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** A timeline spine with events branching above and below. Some branches run
+ *  on; some stop. */
+const W = 1000, H = 620;
+const AXIS = H / 2;
+const events = [
+  { x: 120, up: true, len: 150, on: true }, { x: 210, up: false, len: 90, on: false },
+  { x: 300, up: true, len: 90, on: false }, { x: 360, up: false, len: 170, on: true },
+  { x: 450, up: true, len: 200, on: true }, { x: 520, up: false, len: 80, on: false },
+  { x: 600, up: true, len: 110, on: false }, { x: 670, up: false, len: 190, on: true },
+  { x: 760, up: true, len: 150, on: true }, { x: 840, up: false, len: 100, on: false },
+  { x: 900, up: true, len: 80, on: false },
+];
+const ticks = Array.from({ length: 19 }, (_, i) => 70 + (i * (W - 140)) / 18);
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g id="geo-timeline">
+      <line x1="60" y1={AXIS} x2={W - 60} y2={AXIS} stroke-width="4" />
+      {ticks.map((x) => <line x1={x} y1={AXIS - 10} x2={x} y2={AXIS + 10} stroke-width="1.5" />)}
+      {events.map((e) => {
+        const endY = e.up ? AXIS - e.len : AXIS + e.len;
+        return (
+          <g>
+            <line x1={e.x} y1={AXIS} x2={e.x} y2={endY} stroke-width="2.5" />
+            {e.on ? (
+              <line x1={e.x} y1={endY} x2={Math.min(e.x + 110, W - 70)} y2={endY} stroke-width="2.5" />
+            ) : (
+              <line x1={e.x - 12} y1={endY} x2={e.x + 12} y2={endY} stroke-width="2.5" />
+            )}
+            <circle cx={e.x} cy={endY} r={e.on ? 8 : 5} />
+          </g>
+        );
+      })}
+    </g>
+  </svg>
+  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-timeline" /></svg>
+  <span class="ck-beam"></span>
+</Shell>

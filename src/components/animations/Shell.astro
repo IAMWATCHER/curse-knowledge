@@ -1,0 +1,147 @@
+---
+/**
+ * Shared chrome for every intro animation.
+ *
+ * Holds everything the eighteen have in common so each one is only its
+ * artwork: the fixed overlay, the scrim, the three-second life, the
+ * reduced-motion skip, and the responsive stage.
+ *
+ * On sizing: the stage is proportional, not full-bleed. Forcing the artwork to
+ * cover the viewport would mean cropping, and most of these shapes are
+ * landscape — on a portrait phone, covering would cut the ends off a
+ * left-to-right sweep, which is the only part that carries the idea. A crisp
+ * smaller diagram beats a cropped large one.
+ *
+ * On timing: 2.4s of motion, then a 0.45s fade, gone at 3s. `visibility:
+ * hidden` at the end rather than opacity alone, so it leaves hit-testing and
+ * the accessibility tree rather than sitting invisibly on top of the page.
+ *
+ * Nothing here ever blocks the reader: `pointer-events: none` throughout, no
+ * scroll lock, no focus trap. Start scrolling at half a second and you scroll.
+ */
+interface Props {
+  accentDark: string;
+  accentLight: string;
+  /** Artwork aspect ratio, as width / height. Defaults to the 1000x620 grid. */
+  aspect?: number;
+}
+
+const { accentDark, accentLight, aspect = 1000 / 620 } = Astro.props;
+---
+
+<div
+  class="ck-intro tile-themed"
+  style={`--tile-d:${accentDark};--tile-l:${accentLight};--ck-aspect:${aspect};`}
+  aria-hidden="true"
+  data-pagefind-ignore
+>
+  <div class="ck-intro-scrim"></div>
+  <div class="ck-intro-stage">
+    <slot />
+  </div>
+</div>
+
+<style is:inline>
+  .ck-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+    animation: ck-intro-out 3s linear forwards;
+  }
+
+  .ck-intro-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--t-bg);
+    opacity: 0.92;
+  }
+
+  /* Width-led and proportional, so the artwork never crops and never
+     letterboxes — it simply gets smaller on a narrow screen. */
+  .ck-intro-stage {
+    position: relative;
+    width: min(94vw, 1200px);
+    aspect-ratio: var(--ck-aspect);
+    max-height: 78vh;
+  }
+
+  .ck-intro-stage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* ---- Shared "sweep" kit ----
+     Several of the eighteen are the same trick: draw the artwork once dim,
+     overlay a bright copy, and uncover it left to right while a blurred beam
+     rides the leading edge. Two animated properties for the whole scene
+     (clip-path and transform), both composited, however many elements the
+     artwork contains. Defined once here rather than copied per animation. */
+  .ck-intro-stage .ck-dim {
+    stroke: var(--tile);
+    fill: var(--tile);
+    stroke-width: 1;
+    opacity: 0.13;
+  }
+
+  .ck-intro-stage .ck-live {
+    stroke: var(--tile);
+    fill: var(--tile);
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 3px var(--tile)) drop-shadow(0 0 12px var(--tile));
+    clip-path: inset(0 100% 0 0);
+    will-change: clip-path;
+    animation: ck-wipe 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  }
+
+  .ck-intro-stage .ck-beam {
+    position: absolute;
+    top: -6%;
+    bottom: -6%;
+    left: 0;
+    width: 16%;
+    background:
+      linear-gradient(90deg, transparent 38%, var(--tile) 50%, transparent 62%),
+      linear-gradient(90deg, transparent, var(--tile), transparent);
+    opacity: 0.45;
+    filter: blur(12px);
+    transform: translateX(-110%);
+    animation: ck-beam 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  }
+
+  @keyframes ck-wipe {
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes ck-beam {
+    to {
+      transform: translateX(725%);
+    }
+  }
+
+  @keyframes ck-intro-out {
+    0%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  /* Absent, not reduced. A full-viewport sweep has no meaningful reduced form,
+     and motion of this size is a real problem for vestibular disorders. */
+  @media (prefers-reduced-motion: reduce) {
+    .ck-intro {
+      display: none;
+    }
+  }
+</style>

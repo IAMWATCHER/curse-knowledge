@@ -1,0 +1,29 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Separate lines that cross, braid together, then separate again. */
+const W = 1000, H = 620;
+const CY = H / 2;
+const threads = [-210, -105, 0, 105, 210].map((off, i) => {
+  const y0 = CY + off;
+  const flip = i % 2 === 0 ? 1 : -1;
+  return `M 50 ${y0}
+          C 250 ${y0}, 320 ${CY + off * 0.15 + 40 * flip}, 500 ${CY + off * 0.12}
+          C 680 ${CY + off * 0.1 - 40 * flip}, 760 ${y0}, 950 ${y0}`;
+});
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g id="geo-threads">
+      {threads.map((d) => <path d={d} fill="none" stroke-width="4" />)}
+      {[50, 950].map((x) => threads.map((_, i) => (
+        <circle cx={x} cy={CY + [-210, -105, 0, 105, 210][i]} r="8" />
+      )))}
+    </g>
+  </svg>
+  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-threads" /></svg>
+  <span class="ck-beam"></span>
+</Shell>

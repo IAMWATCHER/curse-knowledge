@@ -1,232 +1,71 @@
 ---
 /**
- * Full-screen category intro: plays once on arrival, then removes itself.
+ * Dispatcher: renders whichever intro animation a post selected, or nothing.
  *
- * Tech & AI is a neural network — five fully connected layers — with a glow
- * sweeping left to right along the connections, the way a signal propagates
- * through one during a forward pass.
+ * There is no per-category default on purpose. A post with no `animation`
+ * field is simply a post — an intro that plays because nobody opted out is an
+ * intro nobody chose.
  *
- * Three constraints shape the implementation:
+ * All eighteen are imported, but only the selected one renders, and only its
+ * markup and CSS reach the page.
  *
- *  1. It must never block the reader. `pointer-events: none` throughout, no
- *     focus trap, no scroll lock. A reader who starts scrolling immediately
- *     scrolls; the overlay just fades over whatever they are doing.
- *
- *  2. It must not cost layout or paint. The network is drawn once as static
- *     SVG; the motion is a clip-path wipe plus one translating beam — two
- *     animated properties in total. Animating `stroke-dashoffset` on each of
- *     the 105 connections instead would repaint every one of them per frame,
- *     which is exactly the kind of thing that stutters on a low-end laptop.
- *
- *  3. It must be skippable. Under `prefers-reduced-motion` it does not render
- *     at all. A full-viewport sweep is a genuine problem for vestibular
- *     disorders, not a nicety.
- *
- * The scrim is translucent, so the page's own content still paints on
- * schedule underneath and Largest Contentful Paint is unaffected.
+ * That last part is not automatic. A scoped <style> in an imported component
+ * is bundled into the site's shared stylesheet whether or not the component
+ * ever renders — measured, after assuming otherwise: twelve animations' CSS
+ * was shipping on every page. The animation components therefore use
+ * `<style is:inline>`, which emits the rules in the page itself and so only
+ * when the animation is actually on it.
  */
-import { hasSignature } from '../config/signatures';
+import AiNeural from './animations/AiNeural.astro';
+import AiPackets from './animations/AiPackets.astro';
+import AiDie from './animations/AiDie.astro';
+import HistBorders from './animations/HistBorders.astro';
+import HistRoutes from './animations/HistRoutes.astro';
+import HistTimeline from './animations/HistTimeline.astro';
+import UnivOrbits from './animations/UnivOrbits.astro';
+import UnivWavefront from './animations/UnivWavefront.astro';
+import UnivTectonics from './animations/UnivTectonics.astro';
+import ProgGlyphs from './animations/ProgGlyphs.astro';
+import ProgStack from './animations/ProgStack.astro';
+import ProgCommits from './animations/ProgCommits.astro';
+import MythVenn from './animations/MythVenn.astro';
+import MythConstellation from './animations/MythConstellation.astro';
+import MythSignal from './animations/MythSignal.astro';
+import StoryRipples from './animations/StoryRipples.astro';
+import StoryTransmission from './animations/StoryTransmission.astro';
+import StoryThreads from './animations/StoryThreads.astro';
 
 interface Props {
-  category: string;
+  /** The post's chosen animation id, or undefined for none. */
+  animation?: string;
   accentDark: string;
   accentLight: string;
 }
 
-const { category, accentDark, accentLight } = Astro.props;
+const { animation, accentDark, accentLight } = Astro.props;
 
-/**
- * Layer shape, input to output.
- *
- * `spread` is the fraction of the available height the layer occupies, so the
- * 3-node input sits compact in the middle rather than stretched to the full
- * height of the 9-node hidden layers — which is how a real network diagram is
- * drawn, and what keeps the fan-out readable.
- */
-const LAYERS = [
-  { count: 3, spread: 0.4, label: 'INPUT', r: 12 },
-  { count: 9, spread: 1, label: 'LAYER 1', r: 7 },
-  { count: 9, spread: 1, label: 'LAYER 2', r: 7 },
-  { count: 9, spread: 1, label: 'LAYER 3', r: 7 },
-  { count: 1, spread: 0, label: 'OUTPUT', r: 13 },
-];
+const REGISTRY: Record<string, typeof AiNeural> = {
+  'ai-neural': AiNeural,
+  'ai-packets': AiPackets,
+  'ai-die': AiDie,
+  'hist-borders': HistBorders,
+  'hist-routes': HistRoutes,
+  'hist-timeline': HistTimeline,
+  'univ-orbits': UnivOrbits,
+  'univ-wavefront': UnivWavefront,
+  'univ-tectonics': UnivTectonics,
+  'prog-glyphs': ProgGlyphs,
+  'prog-stack': ProgStack,
+  'prog-commits': ProgCommits,
+  'myth-venn': MythVenn,
+  'myth-constellation': MythConstellation,
+  'myth-signal': MythSignal,
+  'story-ripples': StoryRipples,
+  'story-transmission': StoryTransmission,
+  'story-threads': StoryThreads,
+};
 
-const W = 1000;
-const H = 620;
-const PAD_Y = 96;
-const LABEL_Y = 44;
-
-const layerX = (i: number): number => 90 + (i * (W - 180)) / (LAYERS.length - 1);
-
-const nodes: { x: number; y: number; layer: number; r: number }[] = [];
-LAYERS.forEach((layer, li) => {
-  const full = H - PAD_Y * 2;
-  const band = full * layer.spread;
-  const top = PAD_Y + (full - band) / 2;
-  for (let n = 0; n < layer.count; n++) {
-    const y = layer.count === 1 ? H / 2 : top + (n * band) / (layer.count - 1);
-    nodes.push({ x: layerX(li), y, layer: li, r: layer.r });
-  }
-});
-
-const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
-for (let li = 0; li < LAYERS.length - 1; li++) {
-  const from = nodes.filter((n) => n.layer === li);
-  const to = nodes.filter((n) => n.layer === li + 1);
-  for (const a of from) for (const b of to) edges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
-}
+const Chosen = animation ? REGISTRY[animation] : undefined;
 ---
 
-{
-  hasSignature(category) && (
-    <div
-      class="ck-intro tile-themed"
-      style={`--tile-d:${accentDark};--tile-l:${accentLight};`}
-      aria-hidden="true"
-      data-pagefind-ignore
-    >
-      <div class="ck-intro-scrim" />
-
-      <div class="ck-intro-stage">
-        {/* Geometry written once. The bright copy instances it with <use>, so
-          the 216 connections appear once in the HTML rather than twice.
-          stroke and fill are inheritable, so each copy styles the shared
-          geometry from its own parent. */}
-      <svg class="ck-net ck-net-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-        <g id="ck-net-geo">
-          {edges.map((e) => (
-            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
-          ))}
-          {nodes.map((n) => (
-            <circle cx={n.x} cy={n.y} r={n.r} />
-          ))}
-          {LAYERS.map((layer, li) => (
-            <text
-              x={layerX(li)}
-              y={LABEL_Y}
-              text-anchor="middle"
-              stroke="none"
-              font-family="JetBrains Mono, ui-monospace, monospace"
-              font-size="24"
-              font-weight="700"
-              letter-spacing="3"
-            >
-              {layer.label}
-            </text>
-          ))}
-        </g>
-      </svg>
-
-      <svg class="ck-net ck-net-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-        <use href="#ck-net-geo" />
-      </svg>
-
-        {/* The travelling glow that sits on the leading edge of the wipe. */}
-        <span class="ck-beam" />
-      </div>
-    </div>
-  )
-}
-
-<style>
-  .ck-intro {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    pointer-events: none;
-    display: grid;
-    place-items: center;
-    /* 2.55s of motion, then a 0.45s fade. Gone at 3s, and `visibility` means
-       gone for assistive tech and hit-testing too, not merely transparent. */
-    animation: ck-intro-out 3s linear forwards;
-  }
-
-  .ck-intro-scrim {
-    position: absolute;
-    inset: 0;
-    background: var(--t-bg);
-    opacity: 0.92;
-  }
-
-  .ck-intro-stage {
-    position: relative;
-    width: min(92vw, 1100px);
-    height: min(62vh, 620px);
-  }
-
-  .ck-net {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-
-  .ck-net-dim {
-    stroke: var(--tile);
-    fill: var(--tile);
-    stroke-width: 1;
-    opacity: 0.13;
-  }
-
-  .ck-net-live {
-    stroke: var(--tile);
-    fill: var(--tile);
-    stroke-width: 1.5;
-    opacity: 1;
-    /* Two stacked shadows — a tight core and a wide bloom — is what reads as
-       neon. One shadow just looks blurred. Applied to the whole SVG, so it is
-       a single filter pass rather than 249 of them. */
-    filter: drop-shadow(0 0 3px var(--tile)) drop-shadow(0 0 12px var(--tile));
-    will-change: clip-path;
-    /* Hidden, then uncovered left to right. One animated property for the
-       whole network rather than one per connection. */
-    clip-path: inset(0 100% 0 0);
-    animation: ck-wipe 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
-  }
-
-  .ck-beam {
-    position: absolute;
-    top: -4%;
-    bottom: -4%;
-    left: 0;
-    width: 16%;
-    background:
-      linear-gradient(90deg, transparent 38%, var(--tile) 50%, transparent 62%),
-      linear-gradient(90deg, transparent, var(--tile), transparent);
-    opacity: 0.45;
-    filter: blur(12px);
-    transform: translateX(-110%);
-    animation: ck-beam 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
-  }
-
-  @keyframes ck-wipe {
-    to {
-      clip-path: inset(0 0 0 0);
-    }
-  }
-
-  @keyframes ck-beam {
-    to {
-      transform: translateX(725%);
-    }
-  }
-
-  @keyframes ck-intro-out {
-    0%,
-    85% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      visibility: hidden;
-    }
-  }
-
-  /* Not reduced — absent. A full-viewport sweep has no accessible reduced
-     form worth showing. */
-  @media (prefers-reduced-motion: reduce) {
-    .ck-intro {
-      display: none;
-    }
-  }
-</style>
+{Chosen && <Chosen accentDark={accentDark} accentLight={accentLight} />}

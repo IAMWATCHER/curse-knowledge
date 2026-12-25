@@ -1,0 +1,42 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** A scatter resolving into one trend line: the dots near the trend stay,
+ *  the outliers fade. */
+const W = 1000, H = 620;
+const N = 90;
+const trend = (x: number) => 480 - (x - 60) * 0.36;
+/** Deterministic pseudo-scatter — no Math.random, so every build emits the
+ *  same HTML and a diff shows only real changes. */
+const pts = Array.from({ length: N }, (_, i) => {
+  const x = 60 + ((i * 97) % 880);
+  const wob = Math.sin(i * 2.399) * 150 + Math.cos(i * 1.77) * 70;
+  return { x, y: trend(x) + wob, near: Math.abs(wob) < 55, i };
+});
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {pts.map((p) => (
+      <circle class={p.near ? 'ms-dot ms-keep' : 'ms-dot'} style={`--i:${p.i % 14}`}
+        cx={p.x} cy={p.y} r="6" fill="var(--tile)" />
+    ))}
+    <line class="ms-line" x1="60" y1={trend(60)} x2={W - 60} y2={trend(W - 60)}
+      stroke="var(--tile)" stroke-width="4" />
+  </svg>
+</Shell>
+
+<style is:inline>
+  .ms-dot { opacity: 0; animation: ms-noise 2.4s ease-in-out forwards; animation-delay: calc(var(--i) * 0.03s) }
+  .ms-keep { animation-name: ms-keep }
+  .ms-line {
+    filter: drop-shadow(0 0 6px var(--tile));
+    stroke-dasharray: 1; stroke-dashoffset: 1; pathLength: 1;
+    animation: ms-draw 1.3s ease-in-out 0.9s forwards;
+  }
+  @keyframes ms-noise { 0% { opacity: 0 } 25% { opacity: .55 } 60%,100% { opacity: .07 } }
+  @keyframes ms-keep  { 0% { opacity: 0 } 25% { opacity: .55 } 70%,100% { opacity: 1 } }
+  @keyframes ms-draw  { to { stroke-dashoffset: 0 } }
+</style>

@@ -1,0 +1,43 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Stars join into a figure, then the lines fade and only the stars remain —
+ *  which is what myth-making actually is: the pattern was never in the sky. */
+const W = 1000, H = 620;
+const stars = [
+  [150, 420], [240, 250], [360, 160], [470, 250], [520, 400],
+  [430, 520], [300, 520], [640, 180], [720, 330], [830, 230],
+  [880, 430], [700, 480], [560, 120], [200, 120], [920, 120],
+];
+const figure = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[3,12],[12,7],[7,8],[8,9],[9,10],[10,11],[11,4],[8,11]];
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {figure.map(([a, b], i) => (
+      <line class="mc-link" style={`--i:${i}`} x1={stars[a][0]} y1={stars[a][1]} x2={stars[b][0]} y2={stars[b][1]}
+        stroke="var(--tile)" stroke-width="1.8" />
+    ))}
+    {stars.map((s, i) => (
+      <circle class="mc-star" style={`--i:${i}`} cx={s[0]} cy={s[1]} r={i % 4 === 0 ? 8 : 5} fill="var(--tile)" />
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .mc-star {
+    opacity: 0; filter: drop-shadow(0 0 6px var(--tile));
+    animation: mc-star .6s ease-out forwards;
+    animation-delay: calc(var(--i) * 0.045s);
+  }
+  /* Lines arrive after the stars, then leave before the stars do. */
+  .mc-link {
+    opacity: 0;
+    animation: mc-link 1.8s ease-in-out forwards;
+    animation-delay: calc(0.7s + var(--i) * 0.05s);
+  }
+  @keyframes mc-star { to { opacity: 1 } }
+  @keyframes mc-link { 0% { opacity: 0 } 30%,55% { opacity: .85 } 100% { opacity: 0 } }
+</style>

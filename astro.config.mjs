@@ -19,7 +19,8 @@ export default defineConfig({
   integrations: [
     react(),
     sitemap({
-      filter: (page) => !page.includes('/admin') && !page.includes('/search'),
+      filter: (page) =>
+        !page.includes('/admin') && !page.includes('/search') && !page.includes('/preview/'),
       changefreq: 'weekly',
       lastmod: new Date(),
     }),

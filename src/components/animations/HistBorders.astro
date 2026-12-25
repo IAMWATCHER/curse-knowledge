@@ -1,0 +1,48 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Territory redrawing itself. Two sets of boundaries over the same land: the
+ *  old lines fade out as the new ones fade in and settle. Change, without
+ *  depicting what caused it. */
+const W = 1000, H = 620;
+const before = [
+  '120,90 400,70 430,300 330,420 150,380',
+  '400,70 700,100 720,290 430,300',
+  '700,100 900,140 880,360 720,290',
+  '150,380 330,420 360,560 170,540',
+  '330,420 430,300 720,290 740,520 360,560',
+];
+const after = [
+  '120,90 360,100 330,330 300,430 150,380',
+  '360,100 660,70 760,270 330,330',
+  '660,70 900,140 850,330 760,270',
+  '150,380 300,430 330,560 170,540',
+  '300,430 330,330 760,270 820,500 330,560',
+];
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g class="hb-before">
+      {before.map((p) => <polygon points={p} fill="none" stroke="var(--tile)" stroke-width="2" />)}
+    </g>
+    <g class="hb-after">
+      {after.map((p) => <polygon points={p} fill="none" stroke="var(--tile)" stroke-width="2.5" />)}
+    </g>
+  </svg>
+</Shell>
+
+<style is:inline>
+  /* Opacity and a small translate only — both composited, so redrawing ten
+     polygons costs the same as redrawing one. */
+  .hb-before { opacity: 0.5; animation: hb-out 2.4s ease-in-out forwards; }
+  .hb-after {
+    opacity: 0; transform: translateX(-14px);
+    filter: drop-shadow(0 0 4px var(--tile)) drop-shadow(0 0 14px var(--tile));
+    animation: hb-in 2.4s ease-in-out forwards;
+  }
+  @keyframes hb-out { 0%,15% { opacity: .5 } 70%,100% { opacity: .08 } }
+  @keyframes hb-in  { 0%,20% { opacity: 0; transform: translateX(-14px) } 85%,100% { opacity: 1; transform: translateX(0) } }
+</style>

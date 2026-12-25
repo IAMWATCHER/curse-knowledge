@@ -1,0 +1,41 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Characters resolving out of noise into aligned columns. Delay runs by
+ *  column, so order sweeps across rather than appearing all at once. */
+const W = 1000, H = 620;
+const COLS = 26, ROWS = 14;
+const CHARS = '01{}[]()<>/\\=+-*&|!?$#@;:.~^%';
+/** Deterministic pick: a seeded pattern, so the build output never changes
+ *  between runs and the HTML stays diffable. */
+const pick = (i: number) => CHARS[(i * 7 + ((i * i) % 13)) % CHARS.length];
+const cells = Array.from({ length: COLS * ROWS }, (_, i) => ({
+  c: i % COLS, r: Math.floor(i / COLS), ch: pick(i),
+}));
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {cells.map((c) => (
+      <text class="pg-ch" style={`--i:${c.c};--j:${c.r % 5}`}
+        x={40 + (c.c * (W - 80)) / (COLS - 1)} y={50 + (c.r * (H - 100)) / (ROWS - 1)}
+        text-anchor="middle" fill="var(--tile)" stroke="none"
+        font-family="JetBrains Mono, ui-monospace, monospace" font-size="26">{c.ch}</text>
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .pg-ch {
+    opacity: 0;
+    animation: pg-settle 1.1s cubic-bezier(.2,.8,.3,1) forwards;
+    animation-delay: calc(var(--i) * 0.045s + var(--j) * 0.03s);
+  }
+  @keyframes pg-settle {
+    0% { opacity: 0; transform: translateY(-14px) }
+    55% { opacity: 1 }
+    100% { opacity: .85; transform: translateY(0) }
+  }
+</style>

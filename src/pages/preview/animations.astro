@@ -1,0 +1,127 @@
+---
+/**
+ * Every intro animation, on demand.
+ *
+ * Exists so the eighteen can be judged without writing eighteen posts, and so
+ * they can be checked on a real phone rather than only in an emulator — which
+ * is the only honest way to test the responsive sizing.
+ *
+ * noindex, and filtered out of the sitemap in astro.config.mjs, so it is
+ * reachable by anyone with the URL but invisible to search engines.
+ *
+ * Each animation lives in a <template> and is cloned into the page on click.
+ * Cloning is what makes it replayable: a CSS animation only runs when its
+ * element enters the document, so re-inserting a fresh copy restarts it,
+ * where toggling a class on an existing node would not.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CategorySignature from '../../components/CategorySignature.astro';
+import { ANIMATIONS, animationsFor } from '../../config/animations';
+import { CATEGORIES } from '../../config/categories';
+
+const accents = (slug: string) => {
+  const c = CATEGORIES.find((x) => x.slug === slug);
+  return { dark: c?.accentDark ?? '#4ade80', light: c?.accentLight ?? '#15803d' };
+};
+---
+
+<BaseLayout
+  title="Animation preview"
+  description="Internal preview of the intro animations."
+  noindex={true}
+>
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-24">
+    <h1 class="text-3xl sm:text-4xl font-black uppercase tracking-tight text-heading mb-3">
+      Animation preview
+    </h1>
+    <p class="text-ink2 mb-2">
+      {ANIMATIONS.length} intros, three per category. Tap one to play it; it clears itself after three
+      seconds. Open this page on a phone to check how each one sizes.
+    </p>
+    <p class="text-xs font-mono text-ink3 mb-10">
+      Not indexed, not in the sitemap. Switch themes with the header toggle — every animation takes
+      its colour from its own category.
+    </p>
+
+    <p
+      id="rm-warning"
+      hidden
+      class="border border-edge/40 px-4 py-3 mb-10 text-sm text-ink2"
+    >
+      Your system is set to reduce motion, so these are disabled — which is the intended behaviour
+      on the live site too. Turn that setting off to preview them.
+    </p>
+
+    {
+      CATEGORIES.map((cat) => (
+        <div class="mb-10">
+          <h2 class="text-xs font-mono uppercase tracking-[0.2em] text-ink3 border-b border-edge/30 pb-2 mb-4">
+            {cat.label}
+          </h2>
+          <div class="grid gap-3 sm:grid-cols-3">
+            {animationsFor(cat.slug).map((a) => (
+              <button
+                type="button"
+                data-play={a.id}
+                class="text-left border border-edge/40 px-4 py-3 hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors"
+              >
+                <span class="block font-mono text-[11px] uppercase tracking-widest text-heading mb-1">
+                  {a.name}
+                </span>
+                <span class="block text-[12px] text-ink3 leading-snug">{a.blurb}</span>
+                <span class="block font-mono text-[10px] text-ink3/70 mt-2">{a.id}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </section>
+
+  {
+    ANIMATIONS.map((a) => (
+      <template data-anim={a.id}>
+        <CategorySignature
+          animation={a.id}
+          accentDark={accents(a.category).dark}
+          accentLight={accents(a.category).light}
+        />
+      </template>
+    ))
+  }
+</BaseLayout>
+
+<script>
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const warning = document.getElementById('rm-warning');
+  if (reduced.matches && warning) warning.hidden = false;
+
+  let playing: HTMLElement | null = null;
+  let timer = 0;
+
+  function play(id: string): void {
+    const tpl = document.querySelector<HTMLTemplateElement>(`template[data-anim="${id}"]`);
+    if (!tpl) return;
+
+    // Clear whatever is on screen first, so rapid taps do not stack overlays.
+    if (playing) playing.remove();
+    window.clearTimeout(timer);
+
+    const node = tpl.content.cloneNode(true) as DocumentFragment;
+    const host = document.createElement('div');
+    host.appendChild(node);
+    document.body.appendChild(host);
+    playing = host;
+
+    // The shell hides itself at 3s; removing the node shortly after keeps the
+    // DOM clean and drops the cloned <style> with it.
+    timer = window.setTimeout(() => {
+      host.remove();
+      if (playing === host) playing = null;
+    }, 3200);
+  }
+
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('button[data-play]')) {
+    btn.addEventListener('click', () => play(btn.dataset.play ?? ''));
+  }
+</script>

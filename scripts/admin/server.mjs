@@ -82,6 +82,23 @@ async function loadCategories() {
   return found;
 }
 
+/**
+ * Animations, read out of the registry by pattern for the same reason as the
+ * categories: that module is TypeScript, and this tool runs under bare Node.
+ * Only id, category and name are needed here.
+ */
+async function loadAnimations() {
+  const src = await readFile(join(ROOT, 'src', 'config', 'animations.ts'), 'utf8');
+  const found = [];
+  const re = /id:\s*'([^']+)',\s*category:\s*'([^']+)',\s*name:\s*'([^']+)'/g;
+  let m;
+  while ((m = re.exec(src)) !== null) found.push({ id: m[1], category: m[2], name: m[3] });
+  if (found.length === 0) {
+    throw new Error('Could not read any animations from src/config/animations.ts.');
+  }
+  return found;
+}
+
 /* ------------------------------------------------------------------ *
  * Frontmatter
  * ------------------------------------------------------------------ */
@@ -154,6 +171,7 @@ function buildFrontmatter(d) {
     if (d.heroAlt) out.push(`heroAlt: ${q(d.heroAlt)}`);
   }
   out.push(`tags: [${(d.tags ?? []).map(q).join(', ')}]`);
+  if (d.animation) out.push(`animation: ${q(d.animation)}`);
   if (d.draft) out.push('draft: true');
   if (d.customCss && d.customCss.trim()) {
     out.push('customCss: |');
@@ -169,7 +187,7 @@ function buildFrontmatter(d) {
  * a mistake surfaces here rather than as a failed build or, worse, a
  * failed deploy.
  * ------------------------------------------------------------------ */
-function validate(d, categories) {
+function validate(d, categories, animations) {
   const errors = [];
   const title = (d.title ?? '').trim();
   const description = (d.description ?? '').trim();
@@ -191,6 +209,9 @@ function validate(d, categories) {
     errors.push('Publish date must look like 2026-12-24.');
 
   if (!(d.body ?? '').trim()) errors.push('The post has no body.');
+
+  if (d.animation && !animations.some((a) => a.id === d.animation))
+    errors.push(`Unknown animation "${d.animation}".`);
 
   return errors;
 }
@@ -287,6 +308,7 @@ function postPath(slug) {
  * ------------------------------------------------------------------ */
 
 const categories = await loadCategories();
+const animations = await loadAnimations();
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', ORIGIN);
@@ -302,7 +324,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/bootstrap') {
-      return send(res, 200, { ok: true, categories, posts: await listPosts() });
+      return send(res, 200, { ok: true, categories, animations, posts: await listPosts() });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/post') {
@@ -319,7 +341,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/save') {
       const d = JSON.parse((await readBody(req, 2_000_000)).toString('utf8'));
-      const errors = validate(d, categories);
+      const errors = validate(d, categories, animations);
       if (errors.length) return send(res, 400, { ok: false, errors });
 
       const target = postPath(d.slug);
@@ -417,6 +439,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  ${ORIGIN}`);
   console.log('');
   console.log(`  categories: ${categories.map((c) => c.slug).join(', ')}`);
+  console.log(`  animations: ${animations.length}`);
   console.log(`  posts dir:  ${relative(ROOT, POSTS_DIR)}`);
   console.log('');
   console.log('  Loopback only — not reachable from any other machine.');

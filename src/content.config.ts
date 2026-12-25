@@ -1,6 +1,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { CATEGORIES } from './config/categories';
+import { ANIMATION_IDS } from './config/animations';
 
 const categorySlugs = CATEGORIES.map((c) => c.slug) as [string, ...string[]];
 
@@ -27,6 +28,13 @@ const posts = defineCollection({
       heroAlt: z.string().optional(),
       tags: z.array(z.string()).default([]),
       draft: z.boolean().default(false),
+      /**
+       * Which full-screen intro plays on this post. Omitted means none —
+       * there is deliberately no per-category default. Validated against the
+       * registry, so a mistyped id fails the build instead of silently
+       * showing nothing.
+       */
+      animation: z.enum(ANIMATION_IDS).optional(),
       /**
        * Per-post CSS authored in the admin panel. Injected scoped under
        * .post-body so a bad rule cannot escape and break the site shell.

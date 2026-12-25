@@ -70,6 +70,10 @@
       #search { margin-bottom: 8px; }
       #listwrap { border: none; padding: 0; margin: 0; }
       #listwrap > summary { margin-bottom: 8px; }
+      .animgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+      .animgrid button { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 7px 8px; text-align: left; }
+      .animgrid button.sel { border-color: var(--accent); color: var(--accent); }
+      .animcat { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); margin: 10px 0 5px; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .empty { color: var(--dim); font-size: 12px; padding: 6px 2px; }
       .postlist .meta { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
@@ -154,6 +158,18 @@
         <p class="note" id="updatedNote" hidden></p>
 
         <details open>
+          <summary>Intro animation</summary>
+          <p class="note" style="margin-top: 8px">
+            Plays full-screen for three seconds when the post opens, then clears. No selection means
+            no animation. Preview them all at
+            <code>/preview/animations/</code> (run <code>npm run dev</code> and open
+            <code>http://localhost:4321/preview/animations/</code>).
+          </p>
+          <div id="animNone" style="margin: 10px 0 4px"></div>
+          <div id="animButtons"></div>
+        </details>
+
+        <details open>
           <summary>Hero image</summary>
           <div class="row" style="margin-top: 10px">
             <input type="file" id="imageFile" accept="image/*" style="font-size: 12px" />
@@ -203,6 +219,8 @@
       let editing = null;
       let allPosts = [];
       let existingUpdatedAt = '';
+      let animations = [];
+      let chosenAnimation = '';
 
       const slugify = (s) =>
         s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -356,15 +374,46 @@
         }
       }
 
+      function renderAnimations() {
+        $('animNone').innerHTML =
+          `<button type="button" data-anim="" class="${chosenAnimation ? '' : 'sel'}" style="width:100%">None — no animation on this post</button>`;
+
+        const byCat = {};
+        for (const a of animations) (byCat[a.category] ||= []).push(a);
+
+        $('animButtons').innerHTML = categories
+          .filter((c) => byCat[c.slug])
+          .map(
+            (c) =>
+              `<p class="animcat">${esc2(c.label)}</p><div class="animgrid">` +
+              byCat[c.slug]
+                .map(
+                  (a) =>
+                    `<button type="button" data-anim="${esc2(a.id)}" class="${a.id === chosenAnimation ? 'sel' : ''}" title="${esc2(a.id)}">${esc2(a.name)}</button>`
+                )
+                .join('') +
+              '</div>'
+          )
+          .join('');
+
+        for (const b of document.querySelectorAll('[data-anim]'))
+          b.addEventListener('click', () => {
+            chosenAnimation = b.dataset.anim;
+            renderAnimations();
+          });
+      }
+
       async function loadPosts() {
         const res = await fetch('/api/bootstrap');
         const data = await res.json();
         categories = data.categories;
+        animations = data.animations ?? [];
         $('category').innerHTML = categories
           .map((c) => `<option value="${c.slug}">${c.label}</option>`)
           .join('');
         allPosts = data.posts;
         renderList();
+        renderAnimations();
       }
 
       async function openPost(slug) {
@@ -382,6 +431,8 @@
         $('heroAlt').value = data.heroAlt ?? '';
         $('body').value = body ?? '';
         $('css').value = data.customCss ?? '';
+        chosenAnimation = data.animation ?? '';
+        renderAnimations();
         $('save').textContent = 'Update post';
         existingUpdatedAt = data.updatedAt ?? '';
         $('updatedWrap').hidden = false;
@@ -400,6 +451,8 @@
         for (const id of ['title', 'slug', 'description', 'tags', 'heroImage', 'heroAlt', 'body', 'css'])
           $(id).value = '';
         $('draft').checked = true;
+        chosenAnimation = '';
+        renderAnimations();
         existingUpdatedAt = '';
         $('updatedWrap').hidden = true;
         $('updatedNote').hidden = true;
@@ -462,6 +515,7 @@
           heroAlt: $('heroAlt').value.trim(),
           body: $('body').value,
           customCss: $('css').value,
+          animation: chosenAnimation,
           overwrite: editing !== null && editing === $('slug').value.trim(),
           markUpdated: editing !== null && $('markUpdated').checked,
           keepUpdatedAt: Boolean(existingUpdatedAt),

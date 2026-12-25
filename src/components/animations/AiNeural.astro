@@ -1,0 +1,43 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Five fully connected layers; `spread` keeps the 3-node ends compact so the
+ *  fan-out stays readable rather than stretching to the full height. */
+const LAYERS = [
+  { count: 3, spread: 0.4, label: 'INPUT', r: 12 },
+  { count: 9, spread: 1, label: 'LAYER 1', r: 7 },
+  { count: 9, spread: 1, label: 'LAYER 2', r: 7 },
+  { count: 9, spread: 1, label: 'LAYER 3', r: 7 },
+  { count: 1, spread: 0, label: 'OUTPUT', r: 13 },
+];
+const W = 1000, H = 620, PAD = 96;
+const lx = (i: number) => 90 + (i * (W - 180)) / (LAYERS.length - 1);
+const nodes: { x: number; y: number; layer: number; r: number }[] = [];
+LAYERS.forEach((l, li) => {
+  const band = (H - PAD * 2) * l.spread;
+  const top = PAD + (H - PAD * 2 - band) / 2;
+  for (let n = 0; n < l.count; n++)
+    nodes.push({ x: lx(li), y: l.count === 1 ? H / 2 : top + (n * band) / (l.count - 1), layer: li, r: l.r });
+});
+const edges: number[][] = [];
+for (let i = 0; i < LAYERS.length - 1; i++)
+  for (const a of nodes.filter((n) => n.layer === i))
+    for (const b of nodes.filter((n) => n.layer === i + 1)) edges.push([a.x, a.y, b.x, b.y]);
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g id="geo-neural">
+      {edges.map(([x1, y1, x2, y2]) => <line x1={x1} y1={y1} x2={x2} y2={y2} />)}
+      {nodes.map((n) => <circle cx={n.x} cy={n.y} r={n.r} />)}
+      {LAYERS.map((l, i) => (
+        <text x={lx(i)} y="44" text-anchor="middle" stroke="none"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="24" font-weight="700" letter-spacing="3">{l.label}</text>
+      ))}
+    </g>
+  </svg>
+  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-neural" /></svg>
+  <span class="ck-beam"></span>
+</Shell>

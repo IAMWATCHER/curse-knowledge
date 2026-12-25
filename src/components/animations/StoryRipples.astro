@@ -1,0 +1,37 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Ripples from scattered sources, brightest where they cross. Translucent
+ *  strokes, so overlap accumulates by itself. */
+const W = 1000, H = 620;
+const sources = [[260, 220], [690, 180], [430, 470], [830, 430]];
+const perSource = 4;
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {sources.map(([cx, cy], s) =>
+      Array.from({ length: perSource }, (_, k) => (
+        <circle class="sr-ring" style={`--i:${k};--s:${s}`} cx={cx} cy={cy} r="48"
+          fill="none" stroke="var(--tile)" stroke-width="2.5" />
+      ))
+    )}
+    {sources.map(([cx, cy], s) => (
+      <circle class="sr-src" style={`--s:${s}`} cx={cx} cy={cy} r="9" fill="var(--tile)" />
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .sr-src { opacity: 0; filter: drop-shadow(0 0 8px var(--tile)); animation: sr-src .5s ease-out forwards; animation-delay: calc(var(--s) * 0.16s) }
+  .sr-ring {
+    transform-box: fill-box; transform-origin: center;
+    opacity: 0;
+    animation: sr-out 2s cubic-bezier(.2,.6,.3,1) forwards;
+    animation-delay: calc(var(--s) * 0.16s + var(--i) * 0.34s);
+  }
+  @keyframes sr-src { to { opacity: 1 } }
+  @keyframes sr-out { 0% { transform: scale(.1); opacity: 0 } 20% { opacity: .55 } 100% { transform: scale(6); opacity: 0 } }
+</style>

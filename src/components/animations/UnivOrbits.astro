@@ -1,0 +1,40 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** Ellipses at different inclinations, each carrying a body, with one
+ *  transiting the centre. Rotation only — one transform per ring. */
+const W = 1000, H = 620;
+const CX = W / 2, CY = H / 2;
+const rings = [
+  { rx: 150, ry: 54, tilt: -18, dur: 7, r: 9 },
+  { rx: 240, ry: 86, tilt: 14, dur: 11, r: 7 },
+  { rx: 330, ry: 112, tilt: -32, dur: 15, r: 10 },
+  { rx: 420, ry: 150, tilt: 26, dur: 19, r: 6 },
+];
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <circle class="uo-star" cx={CX} cy={CY} r="26" fill="var(--tile)" />
+    {rings.map((o, i) => (
+      <g class="uo-ring" style={`--d:${o.dur}s;--i:${i}`} transform={`rotate(${o.tilt} ${CX} ${CY})`}>
+        <ellipse cx={CX} cy={CY} rx={o.rx} ry={o.ry} fill="none" stroke="var(--tile)" stroke-width="1.6" opacity="0.35" />
+        <g class="uo-spin" style={`--d:${o.dur}s`}>
+          <circle cx={CX + o.rx} cy={CY} r={o.r} fill="var(--tile)" />
+        </g>
+      </g>
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .uo-star { filter: drop-shadow(0 0 10px var(--tile)) drop-shadow(0 0 28px var(--tile)); animation: uo-pulse 2.4s ease-out forwards; }
+  .uo-ring { opacity: 0; animation: uo-appear 0.8s ease-out forwards; animation-delay: calc(var(--i) * 0.18s); }
+  /* transform-box so the rotation centre is the ring's own box, not the page */
+  .uo-spin { transform-box: view-box; transform-origin: 50% 50%; animation: uo-orbit var(--d) linear infinite; }
+  @keyframes uo-appear { to { opacity: 1 } }
+  @keyframes uo-orbit { to { transform: rotate(360deg) } }
+  @keyframes uo-pulse { 0% { transform: scale(.2); opacity: 0 } 40% { transform: scale(1); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+</style>
