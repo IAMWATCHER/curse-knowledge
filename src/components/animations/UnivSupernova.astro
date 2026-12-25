@@ -1,0 +1,81 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/**
+ * A star collapsing and detonating.
+ *
+ * Colour here is physical, not thematic: the shock front runs white, through
+ * yellow and orange, into deep red as it expands and cools. That is the one
+ * thing a tinted version could not convey, so this animation ignores the
+ * category colour the way the flags do.
+ */
+const W = 1000, H = 620;
+const CX = W / 2, CY = H / 2;
+/** Shells, innermost and hottest first. */
+const SHELLS = [
+  { c: '#ffffff', w: 7, d: 0.00 },
+  { c: '#fff3b0', w: 6, d: 0.10 },
+  { c: '#ffd166', w: 5, d: 0.20 },
+  { c: '#fb8500', w: 5, d: 0.32 },
+  { c: '#e63946', w: 4, d: 0.46 },
+  { c: '#9d0208', w: 3, d: 0.62 },
+];
+const rays = Array.from({ length: 28 }, (_, i) => (i * Math.PI * 2) / 28);
+const motes = Array.from({ length: 34 }, (_, i) => {
+  const a = (i * 2.399), r = 120 + ((i * 53) % 260);
+  return { x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, s: 2 + ((i * 7) % 3), d: (i % 10) * 0.06 };
+});
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g class="sn-rays">
+      {rays.map((a) => (
+        <line x1={CX + Math.cos(a) * 40} y1={CY + Math.sin(a) * 40}
+              x2={CX + Math.cos(a) * 420} y2={CY + Math.sin(a) * 420}
+              stroke="#ffb703" stroke-width="2" opacity="0.5" />
+      ))}
+    </g>
+    {SHELLS.map((s) => (
+      <circle class="sn-shell" style={`--d:${s.d}s`} cx={CX} cy={CY} r="70" fill="none" stroke={s.c} stroke-width={s.w} />
+    ))}
+    {motes.map((m) => (
+      <circle class="sn-mote" style={`--d:${m.d}s`} cx={m.x} cy={m.y} r={m.s} fill="#ffd166" />
+    ))}
+    <circle class="sn-core" cx={CX} cy={CY} r="34" fill="#ffffff" />
+    <text class="sn-label" x={CX} y={H - 44} text-anchor="middle" fill="#ffd166" stroke="none"
+      font-family="JetBrains Mono, ui-monospace, monospace" font-size="34" font-weight="700" letter-spacing="9">STAR EXPLODED</text>
+  </svg>
+</Shell>
+
+<style is:inline>
+  /* Squeeze, then detonate — the collapse is what sells the explosion. */
+  .sn-core {
+    transform-box: fill-box; transform-origin: center;
+    filter: drop-shadow(0 0 14px #fff3b0) drop-shadow(0 0 40px #fb8500);
+    animation: sn-core 2.4s cubic-bezier(.7,0,.3,1) forwards;
+  }
+  .sn-shell {
+    transform-box: fill-box; transform-origin: center;
+    opacity: 0; filter: drop-shadow(0 0 10px currentColor);
+    animation: sn-blast 1.7s cubic-bezier(.15,.7,.3,1) forwards;
+    animation-delay: calc(0.72s + var(--d));
+  }
+  .sn-rays { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sn-rays 1.5s ease-out .74s forwards }
+  .sn-mote { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sn-mote 1.5s ease-out forwards; animation-delay: calc(0.85s + var(--d)) }
+  .sn-label { opacity: 0; animation: sn-label .6s ease-out 1.95s forwards }
+  @keyframes sn-core {
+    0% { transform: scale(.25); opacity: .7 }
+    22% { transform: scale(1.25); opacity: 1 }
+    28% { transform: scale(.35) }
+    30% { transform: scale(3.4); opacity: 1 }
+    60% { transform: scale(1.1); opacity: .9 }
+    100% { transform: scale(.45); opacity: .55 }
+  }
+  @keyframes sn-blast { 0% { transform: scale(.12); opacity: 0 } 12% { opacity: 1 } 100% { transform: scale(4.2); opacity: 0 } }
+  @keyframes sn-rays { 0% { opacity: 0; transform: scale(.2) } 35% { opacity: .55 } 100% { opacity: 0; transform: scale(1.6) } }
+  @keyframes sn-mote { 0% { opacity: 0; transform: scale(.2) } 30% { opacity: 1 } 100% { opacity: 0; transform: scale(2.4) } }
+  @keyframes sn-label { to { opacity: 1 } }
+</style>

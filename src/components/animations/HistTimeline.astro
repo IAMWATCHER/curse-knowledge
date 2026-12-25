@@ -3,17 +3,20 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** A timeline spine with events branching above and below. Some branches run
- *  on; some stop. */
-const W = 1000, H = 620;
-const AXIS = H / 2;
+/** A timeline spine with dated events branching off. Some lines run on; some
+ *  stop. The dates are the point, so they are drawn at the branch ends. */
+const W = 1000, H = 620, AXIS = H / 2;
 const events = [
-  { x: 120, up: true, len: 150, on: true }, { x: 210, up: false, len: 90, on: false },
-  { x: 300, up: true, len: 90, on: false }, { x: 360, up: false, len: 170, on: true },
-  { x: 450, up: true, len: 200, on: true }, { x: 520, up: false, len: 80, on: false },
-  { x: 600, up: true, len: 110, on: false }, { x: 670, up: false, len: 190, on: true },
-  { x: 760, up: true, len: 150, on: true }, { x: 840, up: false, len: 100, on: false },
-  { x: 900, up: true, len: 80, on: false },
+  { x: 110, up: true,  len: 150, on: true,  y: '3000 BC' },
+  { x: 195, up: false, len: 95,  on: false, y: '776 BC' },
+  { x: 275, up: true,  len: 95,  on: false, y: 'AD 1' },
+  { x: 350, up: false, len: 175, on: true,  y: 'AD 1455' },
+  { x: 440, up: true,  len: 205, on: true,  y: '1800' },
+  { x: 520, up: false, len: 85,  on: false, y: '1914' },
+  { x: 600, up: true,  len: 115, on: false, y: '1947' },
+  { x: 675, up: false, len: 190, on: true,  y: '1969' },
+  { x: 760, up: true,  len: 150, on: true,  y: '2027' },
+  { x: 850, up: false, len: 105, on: false, y: '2099' },
 ];
 const ticks = Array.from({ length: 19 }, (_, i) => 70 + (i * (W - 140)) / 18);
 ---
@@ -28,12 +31,12 @@ const ticks = Array.from({ length: 19 }, (_, i) => 70 + (i * (W - 140)) / 18);
         return (
           <g>
             <line x1={e.x} y1={AXIS} x2={e.x} y2={endY} stroke-width="2.5" />
-            {e.on ? (
-              <line x1={e.x} y1={endY} x2={Math.min(e.x + 110, W - 70)} y2={endY} stroke-width="2.5" />
-            ) : (
-              <line x1={e.x - 12} y1={endY} x2={e.x + 12} y2={endY} stroke-width="2.5" />
-            )}
+            {e.on
+              ? <line x1={e.x} y1={endY} x2={Math.min(e.x + 90, W - 70)} y2={endY} stroke-width="2.5" />
+              : <line x1={e.x - 12} y1={endY} x2={e.x + 12} y2={endY} stroke-width="2.5" />}
             <circle cx={e.x} cy={endY} r={e.on ? 8 : 5} />
+            <text x={e.x} y={e.up ? endY - 18 : endY + 32} text-anchor="middle" stroke="none"
+              font-family="JetBrains Mono, ui-monospace, monospace" font-size="21" font-weight="700" letter-spacing="2">{e.y}</text>
           </g>
         );
       })}

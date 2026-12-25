@@ -3,15 +3,14 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** Three sets drifting together. The circles are translucent fills, so where
- *  they overlap the colour simply accumulates — the shared region brightens on
- *  its own, with no mask and no extra geometry. */
-const W = 1000, H = 620;
-const CX = W / 2, CY = H / 2, R = 190;
+/** Three named sets drifting together. Translucent fills, so the overlaps
+ *  brighten on their own — no mask, no extra geometry. */
+const W = 1000, H = 620, R = 195;
+const CX = W / 2, CY = H / 2 - 10;
 const sets = [
-  { dx: -300, dy: -170, x: CX - 110, y: CY - 65, label: 'CLAIM' },
-  { dx: 320, dy: -150, x: CX + 110, y: CY - 65, label: 'EVIDENCE' },
-  { dx: 0, dy: 330, x: CX, y: CY + 125, label: 'WHAT HOLDS' },
+  { dx: -320, dy: -180, x: CX - 115, y: CY - 70, label: 'MYTHS', lx: CX - 215, ly: CY - 150 },
+  { dx: 330, dy: -160, x: CX + 115, y: CY - 70, label: 'THEORY', lx: CX + 215, ly: CY - 150 },
+  { dx: 0, dy: 340, x: CX, y: CY + 130, label: 'FACTS', lx: CX, ly: CY + 290 },
 ];
 ---
 
@@ -19,21 +18,15 @@ const sets = [
   <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
     {sets.map((s, i) => (
       <g class="mv-set" style={`--dx:${s.dx}px;--dy:${s.dy}px;--i:${i}`}>
-        <circle cx={s.x} cy={s.y} r={R} fill="var(--tile)" fill-opacity="0.2" stroke="var(--tile)" stroke-width="2" />
+        <circle cx={s.x} cy={s.y} r={R} fill="var(--tile)" fill-opacity="0.18" stroke="var(--tile)" stroke-width="2" />
+        <text x={s.lx} y={s.ly} text-anchor="middle" fill="var(--tile)" stroke="none"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="28" font-weight="700" letter-spacing="5">{s.label}</text>
       </g>
     ))}
   </svg>
 </Shell>
 
 <style is:inline>
-  .mv-set {
-    opacity: 0;
-    animation: mv-in 2.4s cubic-bezier(.25,.8,.3,1) forwards;
-    animation-delay: calc(var(--i) * 0.12s);
-  }
-  @keyframes mv-in {
-    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) }
-    30% { opacity: 1 }
-    100% { opacity: 1; transform: translate(0, 0) }
-  }
+  .mv-set { opacity: 0; animation: mv-in 2.4s cubic-bezier(.25,.8,.3,1) forwards; animation-delay: calc(var(--i) * 0.12s) }
+  @keyframes mv-in { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) } 30% { opacity: 1 } 100% { opacity: 1; transform: translate(0,0) } }
 </style>

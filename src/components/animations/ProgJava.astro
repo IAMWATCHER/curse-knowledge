@@ -1,0 +1,50 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** A palindrome checker in Java, typed in a line at a time. */
+const W = 1000, H = 620;
+const CODE = [
+  'public class Palindrome {',
+  '',
+  '    public static boolean isPalindrome(String s) {',
+  '        String clean = s.replaceAll("[^A-Za-z0-9]", "")',
+  '                        .toLowerCase();',
+  '        int i = 0, j = clean.length() - 1;',
+  '',
+  '        while (i < j) {',
+  '            if (clean.charAt(i) != clean.charAt(j)) {',
+  '                return false;',
+  '            }',
+  '            i++;',
+  '            j--;',
+  '        }',
+  '        return true;',
+  '    }',
+  '',
+  '    public static void main(String[] args) {',
+  '        System.out.println(isPalindrome("A man, a plan, a canal: Panama"));',
+  '    }',
+  '}',
+];
+const LH = (H - 70) / CODE.length;
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {CODE.map((line, i) => (
+      <g class="pj-line" style={`--i:${i}`}>
+        <text x="34" y={48 + i * LH} text-anchor="end" fill="var(--tile)" fill-opacity="0.4" stroke="none"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="17">{i + 1}</text>
+        <text x="52" y={48 + i * LH} fill="var(--tile)" stroke="none" xml:space="preserve"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="17">{line}</text>
+      </g>
+    ))}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .pj-line { opacity: 0; animation: pj-in .32s ease-out forwards; animation-delay: calc(var(--i) * 0.105s) }
+  @keyframes pj-in { from { opacity: 0; transform: translateX(-16px) } to { opacity: 1; transform: translateX(0) } }
+</style>

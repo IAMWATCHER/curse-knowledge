@@ -17,15 +17,15 @@
  * when the animation is actually on it.
  */
 import AiNeural from './animations/AiNeural.astro';
-import AiPackets from './animations/AiPackets.astro';
-import AiDie from './animations/AiDie.astro';
-import HistBorders from './animations/HistBorders.astro';
+import AiRpi from './animations/AiRpi.astro';
+import AiGlyphs from './animations/AiGlyphs.astro';
+import HistFlags from './animations/HistFlags.astro';
 import HistRoutes from './animations/HistRoutes.astro';
 import HistTimeline from './animations/HistTimeline.astro';
 import UnivOrbits from './animations/UnivOrbits.astro';
 import UnivWavefront from './animations/UnivWavefront.astro';
-import UnivTectonics from './animations/UnivTectonics.astro';
-import ProgGlyphs from './animations/ProgGlyphs.astro';
+import UnivSupernova from './animations/UnivSupernova.astro';
+import ProgJava from './animations/ProgJava.astro';
 import ProgStack from './animations/ProgStack.astro';
 import ProgCommits from './animations/ProgCommits.astro';
 import MythVenn from './animations/MythVenn.astro';
@@ -46,15 +46,15 @@ const { animation, accentDark, accentLight } = Astro.props;
 
 const REGISTRY: Record<string, typeof AiNeural> = {
   'ai-neural': AiNeural,
-  'ai-packets': AiPackets,
-  'ai-die': AiDie,
-  'hist-borders': HistBorders,
+  'ai-rpi': AiRpi,
+  'ai-glyphs': AiGlyphs,
+  'hist-flags': HistFlags,
   'hist-routes': HistRoutes,
   'hist-timeline': HistTimeline,
   'univ-orbits': UnivOrbits,
-  'univ-wavefront': UnivWavefront,
-  'univ-tectonics': UnivTectonics,
-  'prog-glyphs': ProgGlyphs,
+  'univ-bigbang': UnivWavefront,
+  'univ-supernova': UnivSupernova,
+  'prog-java': ProgJava,
   'prog-stack': ProgStack,
   'prog-commits': ProgCommits,
   'myth-venn': MythVenn,

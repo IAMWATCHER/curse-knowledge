@@ -3,27 +3,49 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** Separate lines that cross, braid together, then separate again. */
-const W = 1000, H = 620;
-const CY = H / 2;
-const threads = [-210, -105, 0, 105, 210].map((off, i) => {
-  const y0 = CY + off;
-  const flip = i % 2 === 0 ? 1 : -1;
-  return `M 50 ${y0}
-          C 250 ${y0}, 320 ${CY + off * 0.15 + 40 * flip}, 500 ${CY + off * 0.12}
-          C 680 ${CY + off * 0.1 - 40 * flip}, 760 ${y0}, 950 ${y0}`;
-});
+/**
+ * One life, branching downward: a single thread splits into two, then into
+ * seven, each curving away from the last. Top to bottom, because that is how
+ * a decision tree reads.
+ */
+const W = 760, H = 900;
+const TOP = 70, MID1 = 330, MID2 = 580, BOT = 860;
+const CX = W / 2;
+const stage2 = [CX - 150, CX + 150];
+const stage3 = [70, 185, 300, 380, 470, 585, 700];
+/** Cubic with vertical control handles, so every split leaves and arrives
+ *  travelling straight down and the curve has no corner. */
+const bend = (x1: number, y1: number, x2: number, y2: number) =>
+  `M ${x1} ${y1} C ${x1} ${y1 + (y2 - y1) * 0.55}, ${x2} ${y2 - (y2 - y1) * 0.55}, ${x2} ${y2}`;
+const links: { d: string; s: number }[] = [
+  { d: `M ${CX} ${TOP} L ${CX} ${MID1}`, s: 0 },
+  ...stage2.map((x) => ({ d: bend(CX, MID1, x, MID2), s: 1 })),
+  // First three outcomes come from the left branch, the remaining four from
+  // the right — an even split rather than an index trick.
+  ...stage3.map((x, i) => ({ d: bend(stage2[i < 3 ? 0 : 1], MID2, x, BOT), s: 2 })),
+];
 ---
 
-<Shell accentDark={accentDark} accentLight={accentLight}>
-  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-    <g id="geo-threads">
-      {threads.map((d) => <path d={d} fill="none" stroke-width="4" />)}
-      {[50, 950].map((x) => threads.map((_, i) => (
-        <circle cx={x} cy={CY + [-210, -105, 0, 105, 210][i]} r="8" />
-      )))}
-    </g>
+<Shell accentDark={accentDark} accentLight={accentLight} aspect={W / H}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {links.map((l, i) => (
+      <path class="th-line" style={`--s:${l.s};--i:${i}`} d={l.d} fill="none"
+        stroke="var(--tile)" stroke-width="3.5" pathLength="1" />
+    ))}
+    <circle class="th-node" style={`--s:0`} cx={CX} cy={TOP} r="12" fill="var(--tile)" />
+    {stage2.map((x) => <circle class="th-node" style={`--s:1`} cx={x} cy={MID2} r="9" fill="var(--tile)" />)}
+    {stage3.map((x) => <circle class="th-node" style={`--s:2`} cx={x} cy={BOT} r="7" fill="var(--tile)" />)}
   </svg>
-  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-threads" /></svg>
-  <span class="ck-beam"></span>
 </Shell>
+
+<style is:inline>
+  .th-line {
+    stroke-dasharray: 1; stroke-dashoffset: 1;
+    filter: drop-shadow(0 0 5px var(--tile));
+    animation: th-draw .75s ease-in-out forwards;
+    animation-delay: calc(var(--s) * 0.72s + var(--i) * 0.02s);
+  }
+  .th-node { opacity: 0; filter: drop-shadow(0 0 7px var(--tile)); animation: th-pop .4s ease-out forwards; animation-delay: calc(var(--s) * 0.72s + 0.6s) }
+  @keyframes th-draw { to { stroke-dashoffset: 0 } }
+  @keyframes th-pop { to { opacity: 1 } }
+</style>

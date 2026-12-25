@@ -1,0 +1,53 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/** A single-board computer, labelled. Board outline, SoC, memory, ports and
+ *  the GPIO header — schematic, in the proportions of the real thing. */
+const W = 1000, H = 640;
+const BX = 110, BY = 120, BW = 780, BH = 440;
+const parts = [
+  { x: BX + 250, y: BY + 170, w: 150, h: 150, t: 'SoC' },
+  { x: BX + 430, y: BY + 180, w: 110, h: 120, t: 'RAM' },
+  { x: BX + 250, y: BY + 350, w: 130, h: 70,  t: 'USB 3.0' },
+  { x: BX + 400, y: BY + 350, w: 130, h: 70,  t: 'USB 2.0' },
+  { x: BX + 560, y: BY + 330, w: 150, h: 90,  t: 'ETHERNET' },
+  { x: BX + 30,  y: BY + 300, w: 110, h: 60,  t: 'HDMI' },
+  { x: BX + 30,  y: BY + 380, w: 110, h: 60,  t: 'HDMI' },
+  { x: BX + 30,  y: BY + 210, w: 90,  h: 55,  t: 'USB-C' },
+  { x: BX + 560, y: BY + 170, w: 150, h: 110, t: 'WIFI' },
+];
+/** 2x20 GPIO header along the top edge. */
+const pins = Array.from({ length: 40 }, (_, i) => ({
+  x: BX + 170 + (i % 20) * 24, y: BY + 34 + Math.floor(i / 20) * 26,
+}));
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight} aspect={W / H}>
+  <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <g id="geo-rpi">
+      <text x={W / 2} y="58" text-anchor="middle" stroke="none"
+        font-family="JetBrains Mono, ui-monospace, monospace" font-size="34" font-weight="700" letter-spacing="6">RASPBERRY PI</text>
+      <rect x={BX} y={BY} width={BW} height={BH} rx="22" fill="none" stroke-width="3.5" />
+      {[[BX+26,BY+26],[BX+BW-26,BY+26],[BX+26,BY+BH-26],[BX+BW-26,BY+BH-26]].map(([cx,cy]) => (
+        <circle cx={cx} cy={cy} r="11" fill="none" stroke-width="2.5" />
+      ))}
+      {pins.map((p) => <rect x={p.x - 7} y={p.y - 7} width="14" height="14" />)}
+      <text x={BX + 170} y={BY + 100} stroke="none"
+        font-family="JetBrains Mono, ui-monospace, monospace" font-size="17" letter-spacing="2">40-PIN GPIO</text>
+      {parts.map((p) => (
+        <g>
+          <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="none" stroke-width="2.5" />
+          <text x={p.x + p.w / 2} y={p.y + p.h / 2 + 6} text-anchor="middle" stroke="none"
+            font-family="JetBrains Mono, ui-monospace, monospace" font-size="17" font-weight="700" letter-spacing="1.5">{p.t}</text>
+        </g>
+      ))}
+      <rect x={BX + 150} y={BY + BH - 46} width="90" height="26" fill="none" stroke-width="2.5" />
+      <text x={BX + 195} y={BY + BH - 56} text-anchor="middle" stroke="none"
+        font-family="JetBrains Mono, ui-monospace, monospace" font-size="15" letter-spacing="1.5">microSD</text>
+    </g>
+  </svg>
+  <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-rpi" /></svg>
+  <span class="ck-beam"></span>
+</Shell>

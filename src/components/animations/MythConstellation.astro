@@ -3,41 +3,69 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** Stars join into a figure, then the lines fade and only the stars remain —
- *  which is what myth-making actually is: the pattern was never in the sky. */
+/**
+ * The Pleiades — M45, the Seven Sisters — drawn as the familiar dipper, with
+ * the nine named stars sized by apparent brightness. Stars arrive one at a
+ * time, brightest first, then the asterism is joined.
+ *
+ * Positions reproduce the recognisable pattern rather than catalogue
+ * coordinates; they are not survey-accurate and nothing here claims they are.
+ */
 const W = 1000, H = 620;
-const stars = [
-  [150, 420], [240, 250], [360, 160], [470, 250], [520, 400],
-  [430, 520], [300, 520], [640, 180], [720, 330], [830, 230],
-  [880, 430], [700, 480], [560, 120], [200, 120], [920, 120],
+const STARS = [
+  { n: 'ALCYONE', x: 528, y: 372, r: 12, o: 0 },
+  { n: 'ELECTRA', x: 322, y: 352, r: 9, o: 1 },
+  { n: 'ATLAS', x: 668, y: 418, r: 9, o: 2 },
+  { n: 'MAIA', x: 372, y: 252, r: 8, o: 3 },
+  { n: 'MEROPE', x: 430, y: 438, r: 8, o: 4 },
+  { n: 'TAYGETA', x: 300, y: 210, r: 7, o: 5 },
+  { n: 'PLEIONE', x: 702, y: 380, r: 6, o: 6 },
+  { n: 'CELAENO', x: 268, y: 282, r: 5, o: 7 },
+  { n: 'ASTEROPE', x: 424, y: 172, r: 5, o: 8 },
 ];
-const figure = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[3,12],[12,7],[7,8],[8,9],[9,10],[10,11],[11,4],[8,11]];
+const at = (n: string) => STARS.find((s) => s.n === n)!;
+const LINKS = [
+  ['TAYGETA','MAIA'], ['MAIA','ALCYONE'], ['ALCYONE','ATLAS'], ['ATLAS','PLEIONE'],
+  ['ALCYONE','MEROPE'], ['MEROPE','ELECTRA'], ['ELECTRA','TAYGETA'],
+  ['TAYGETA','CELAENO'], ['CELAENO','ELECTRA'], ['MAIA','ASTEROPE'],
+];
+/** Faint field stars, so the cluster sits in a sky rather than a void. */
+const field = Array.from({ length: 40 }, (_, i) => ({
+  x: 40 + ((i * 197) % 920), y: 40 + ((i * 331) % 540), r: 1.6 + ((i * 7) % 3) * 0.5,
+}));
 ---
 
 <Shell accentDark={accentDark} accentLight={accentLight}>
   <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-    {figure.map(([a, b], i) => (
-      <line class="mc-link" style={`--i:${i}`} x1={stars[a][0]} y1={stars[a][1]} x2={stars[b][0]} y2={stars[b][1]}
-        stroke="var(--tile)" stroke-width="1.8" />
+    <text class="mc-title" x={W / 2} y="52" text-anchor="middle" fill="var(--tile)" stroke="none"
+      font-family="JetBrains Mono, ui-monospace, monospace" font-size="27" font-weight="700" letter-spacing="5">PLEIADES — M45</text>
+    <text class="mc-title" x={W / 2} y="84" text-anchor="middle" fill="var(--tile)" fill-opacity="0.65" stroke="none"
+      font-family="JetBrains Mono, ui-monospace, monospace" font-size="17" letter-spacing="4">THE SEVEN SISTERS</text>
+
+    {field.map((s, i) => <circle class="mc-field" style={`--i:${i % 10}`} cx={s.x} cy={s.y} r={s.r} fill="var(--tile)" />)}
+
+    {LINKS.map(([a, b], i) => (
+      <line class="mc-link" style={`--i:${i}`} x1={at(a).x} y1={at(a).y} x2={at(b).x} y2={at(b).y}
+        stroke="var(--tile)" stroke-width="1.6" />
     ))}
-    {stars.map((s, i) => (
-      <circle class="mc-star" style={`--i:${i}`} cx={s[0]} cy={s[1]} r={i % 4 === 0 ? 8 : 5} fill="var(--tile)" />
+
+    {STARS.map((s) => (
+      <g class="mc-star" style={`--i:${s.o}`}>
+        <circle cx={s.x} cy={s.y} r={s.r} fill="var(--tile)" />
+        <text x={s.x} y={s.y - s.r - 12} text-anchor="middle" fill="var(--tile)" fill-opacity="0.85" stroke="none"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="15" letter-spacing="2">{s.n}</text>
+      </g>
     ))}
   </svg>
 </Shell>
 
 <style is:inline>
-  .mc-star {
-    opacity: 0; filter: drop-shadow(0 0 6px var(--tile));
-    animation: mc-star .6s ease-out forwards;
-    animation-delay: calc(var(--i) * 0.045s);
-  }
-  /* Lines arrive after the stars, then leave before the stars do. */
-  .mc-link {
-    opacity: 0;
-    animation: mc-link 1.8s ease-in-out forwards;
-    animation-delay: calc(0.7s + var(--i) * 0.05s);
-  }
-  @keyframes mc-star { to { opacity: 1 } }
-  @keyframes mc-link { 0% { opacity: 0 } 30%,55% { opacity: .85 } 100% { opacity: 0 } }
+  .mc-title { opacity: 0; animation: mc-fade .7s ease-out .15s forwards }
+  .mc-field { opacity: 0; animation: mc-faint 1s ease-out forwards; animation-delay: calc(var(--i) * 0.05s) }
+  /* Brightest first, one at a time — the order a naked eye picks them out. */
+  .mc-star { opacity: 0; filter: drop-shadow(0 0 7px var(--tile)); animation: mc-fade .5s ease-out forwards; animation-delay: calc(0.35s + var(--i) * 0.16s) }
+  .mc-link { opacity: 0; animation: mc-join .6s ease-out forwards; animation-delay: calc(1.75s + var(--i) * 0.05s) }
+  @keyframes mc-fade { to { opacity: 1 } }
+  @keyframes mc-faint { to { opacity: .28 } }
+  @keyframes mc-join { to { opacity: .8 } }
 </style>

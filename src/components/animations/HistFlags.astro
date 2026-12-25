@@ -1,0 +1,121 @@
+---
+import Shell from './Shell.astro';
+interface Props { accentDark: string; accentLight: string }
+const { accentDark, accentLight } = Astro.props;
+
+/**
+ * A wall of national flags, appearing one by one.
+ *
+ * The only animation that ignores the category tint: real flag colours are
+ * the point, so this looks the same in all three themes.
+ *
+ * Restricted to flags built from bands, crosses and simple discs. Flags
+ * carrying a coat of arms or detailed emblem cannot be drawn honestly at this
+ * size, so they are left out rather than approximated into something wrong.
+ */
+type Flag = { n: string; t: 'v' | 'h' | 'v2' | 'h2' | 'nordic' | 'disc'; c: string[] };
+const FLAGS: Flag[] = [
+  { n: 'France', t: 'v', c: ['#0055A4', '#FFFFFF', '#EF4135'] },
+  { n: 'Italy', t: 'v', c: ['#008C45', '#F4F5F0', '#CD212A'] },
+  { n: 'Ireland', t: 'v', c: ['#169B62', '#FFFFFF', '#FF883E'] },
+  { n: 'Belgium', t: 'v', c: ['#000000', '#FDDA24', '#EF3340'] },
+  { n: 'Romania', t: 'v', c: ['#002B7F', '#FCD116', '#CE1126'] },
+  { n: 'Chad', t: 'v', c: ['#002664', '#FECB00', '#C60C30'] },
+  { n: 'Mali', t: 'v', c: ['#14B53A', '#FCD116', '#CE1126'] },
+  { n: 'Guinea', t: 'v', c: ['#CE1126', '#FCD116', '#009460'] },
+  { n: 'Nigeria', t: 'v', c: ['#008751', '#FFFFFF', '#008751'] },
+  { n: 'Peru', t: 'v', c: ['#D91023', '#FFFFFF', '#D91023'] },
+  { n: 'Austria', t: 'h', c: ['#ED2939', '#FFFFFF', '#ED2939'] },
+  { n: 'Latvia', t: 'h', c: ['#9E3039', '#FFFFFF', '#9E3039'] },
+  { n: 'Germany', t: 'h', c: ['#000000', '#DD0000', '#FFCE00'] },
+  { n: 'Netherlands', t: 'h', c: ['#AE1C28', '#FFFFFF', '#21468B'] },
+  { n: 'Russia', t: 'h', c: ['#FFFFFF', '#0039A6', '#D52B1E'] },
+  { n: 'Hungary', t: 'h', c: ['#CE2939', '#FFFFFF', '#477050'] },
+  { n: 'Bulgaria', t: 'h', c: ['#FFFFFF', '#00966E', '#D62612'] },
+  { n: 'Lithuania', t: 'h', c: ['#FDB913', '#006A44', '#C1272D'] },
+  { n: 'Estonia', t: 'h', c: ['#0072CE', '#000000', '#FFFFFF'] },
+  { n: 'Armenia', t: 'h', c: ['#D90012', '#0033A0', '#F2A800'] },
+  { n: 'Gabon', t: 'h', c: ['#009E60', '#FCD116', '#3A75C4'] },
+  { n: 'Colombia', t: 'h', c: ['#FCD116', '#003893', '#CE1126'] },
+  { n: 'Ukraine', t: 'h2', c: ['#005BBB', '#FFD500'] },
+  { n: 'Poland', t: 'h2', c: ['#FFFFFF', '#DC143C'] },
+  { n: 'Indonesia', t: 'h2', c: ['#CE1126', '#FFFFFF'] },
+  { n: 'Sweden', t: 'nordic', c: ['#006AA7', '#FECC00'] },
+  { n: 'Denmark', t: 'nordic', c: ['#C8102E', '#FFFFFF'] },
+  { n: 'Norway', t: 'nordic', c: ['#BA0C2F', '#FFFFFF'] },
+  { n: 'Finland', t: 'nordic', c: ['#FFFFFF', '#003580'] },
+  { n: 'Iceland', t: 'nordic', c: ['#02529C', '#FFFFFF'] },
+  { n: 'Japan', t: 'disc', c: ['#FFFFFF', '#BC002D'] },
+  { n: 'Bangladesh', t: 'disc', c: ['#006A4E', '#F42A41'] },
+  { n: 'Palau', t: 'disc', c: ['#4AADD6', '#FFDE00'] },
+  { n: 'Laos', t: 'disc', c: ['#CE1126', '#FFFFFF'] },
+  { n: 'Niger', t: 'h', c: ['#E05206', '#FFFFFF', '#0DB02B'] },
+  { n: 'Sierra Leone', t: 'h', c: ['#1EB53A', '#FFFFFF', '#0072C6'] },
+  { n: 'Luxembourg', t: 'h', c: ['#ED2939', '#FFFFFF', '#00A1DE'] },
+  { n: 'Yemen', t: 'h', c: ['#CE1126', '#FFFFFF', '#000000'] },
+  { n: 'Ghana', t: 'h', c: ['#CE1126', '#FCD116', '#006B3F'] },
+  { n: 'Bolivia', t: 'h', c: ['#D52B1E', '#F9E300', '#007934'] },
+  { n: 'Ethiopia', t: 'h', c: ['#078930', '#FCDD09', '#DA121A'] },
+  { n: 'Guinea-Bissau', t: 'v', c: ['#CE1126', '#FCD116', '#009E49'] },
+  { n: 'Ivory Coast', t: 'v', c: ['#F77F00', '#FFFFFF', '#009E60'] },
+  { n: 'Senegal', t: 'v', c: ['#00853F', '#FDEF42', '#E31B23'] },
+  { n: 'Cameroon', t: 'v', c: ['#007A5E', '#CE1126', '#FCD116'] },
+  { n: 'Monaco', t: 'h2', c: ['#CE1126', '#FFFFFF'] },
+  { n: 'Singapore', t: 'h2', c: ['#ED2939', '#FFFFFF'] },
+  { n: 'Haiti', t: 'h2', c: ['#00209F', '#D21034'] },
+  { n: 'San Marino', t: 'h2', c: ['#FFFFFF', '#5EB6E4'] },
+  { n: 'Portugal', t: 'v2', c: ['#046A38', '#DA291C'] },
+  { n: 'Algeria', t: 'v2', c: ['#006233', '#FFFFFF'] },
+  { n: 'Malta', t: 'v2', c: ['#FFFFFF', '#CF142B'] },
+];
+const COLS = 8, FW = 112, FH = 72, GAP = 14;
+const W = COLS * FW + (COLS - 1) * GAP;
+const ROWS = Math.ceil(FLAGS.length / COLS);
+const H = ROWS * FH + (ROWS - 1) * GAP;
+---
+
+<Shell accentDark={accentDark} accentLight={accentLight} aspect={W / H}>
+  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    {FLAGS.map((fl, i) => {
+      const x = (i % COLS) * (FW + GAP);
+      const y = Math.floor(i / COLS) * (FH + GAP);
+      return (
+        <g class="hf-flag" style={`--i:${i}`}>
+          {fl.t === 'v' &&
+            fl.c.map((col, k) => <rect x={x + (k * FW) / 3} y={y} width={FW / 3} height={FH} fill={col} />)}
+          {fl.t === 'h' &&
+            fl.c.map((col, k) => <rect x={x} y={y + (k * FH) / 3} width={FW} height={FH / 3} fill={col} />)}
+          {fl.t === 'v2' &&
+            fl.c.map((col, k) => <rect x={x + (k * FW) / 2} y={y} width={FW / 2} height={FH} fill={col} />)}
+          {fl.t === 'h2' &&
+            fl.c.map((col, k) => <rect x={x} y={y + (k * FH) / 2} width={FW} height={FH / 2} fill={col} />)}
+          {fl.t === 'nordic' && (
+            <g>
+              <rect x={x} y={y} width={FW} height={FH} fill={fl.c[0]} />
+              <rect x={x} y={y + FH / 2 - 7} width={FW} height="14" fill={fl.c[1]} />
+              <rect x={x + 32} y={y} width="14" height={FH} fill={fl.c[1]} />
+            </g>
+          )}
+          {fl.t === 'disc' && (
+            <g>
+              <rect x={x} y={y} width={FW} height={FH} fill={fl.c[0]} />
+              <circle cx={x + FW / 2} cy={y + FH / 2} r="20" fill={fl.c[1]} />
+            </g>
+          )}
+          <rect x={x} y={y} width={FW} height={FH} fill="none" stroke="#00000055" stroke-width="1.5" />
+        </g>
+      );
+    })}
+  </svg>
+</Shell>
+
+<style is:inline>
+  .hf-flag {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hf-in 0.5s cubic-bezier(.2,.9,.3,1) forwards;
+    animation-delay: calc(var(--i) * 0.035s);
+  }
+  @keyframes hf-in { from { opacity: 0; transform: scale(.4) } to { opacity: 1; transform: scale(1) } }
+</style>

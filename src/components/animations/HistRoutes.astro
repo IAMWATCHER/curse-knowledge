@@ -3,33 +3,71 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** Trade routes igniting one by one across a graticule. The grid is the
- *  world; the arcs are what moved across it. */
-const W = 1000, H = 620;
-const lat = Array.from({ length: 7 }, (_, i) => 80 + (i * (H - 160)) / 6);
-const lon = Array.from({ length: 11 }, (_, i) => 60 + (i * (W - 120)) / 10);
-const ports = [
-  [170, 250], [330, 170], [300, 430], [520, 200], [540, 470],
-  [700, 150], [730, 380], [880, 300], [430, 330],
+/**
+ * Trade routes between the ten largest economies, over a coarse world map.
+ *
+ * The coastlines are hand-drawn approximations on an equirectangular grid, not
+ * survey data — recognisable at a glance, and nothing is claimed beyond that.
+ */
+const W = 1000, H = 520;
+const px = (lon: number) => ((lon + 180) / 360) * W;
+const py = (lat: number) => ((90 - lat) / 180) * H;
+const poly = (pts: number[][]) => pts.map(([lo, la]) => `${px(lo).toFixed(1)},${py(la).toFixed(1)}`).join(' ');
+
+const LAND = [
+  [[-168,65],[-140,70],[-95,72],[-60,60],[-55,48],[-75,25],[-100,18],[-115,30],[-125,48],[-140,60]],
+  [[-80,10],[-60,10],[-35,-5],[-38,-23],[-55,-35],[-70,-50],[-75,-20],[-80,0]],
+  [[-10,36],[0,50],[10,55],[30,60],[40,45],[28,36],[10,38],[-5,36]],
+  [[-17,15],[10,35],[35,32],[43,12],[50,-15],[35,-34],[18,-34],[10,-5],[-17,10]],
+  [[30,60],[60,70],[100,75],[140,70],[145,45],[130,35],[120,22],[100,10],[95,20],[70,22],[60,25],[45,40],[40,45]],
+  [[113,-22],[130,-12],[145,-15],[153,-28],[145,-39],[130,-32],[115,-34]],
+].map(poly);
+
+/** Label offsets keep crowded Europe legible. */
+const HUBS = [
+  { n: 'UNITED STATES', lo: -98, la: 39, dx: 0, dy: -18 },
+  { n: 'CANADA', lo: -106, la: 58, dx: 0, dy: -16 },
+  { n: 'BRAZIL', lo: -51, la: -10, dx: 0, dy: 26 },
+  { n: 'UNITED KINGDOM', lo: -2, la: 54, dx: -74, dy: -20 },
+  { n: 'FRANCE', lo: 2, la: 47, dx: -54, dy: 16 },
+  { n: 'GERMANY', lo: 10, la: 51, dx: 42, dy: -16 },
+  { n: 'ITALY', lo: 12, la: 42, dx: 24, dy: 26 },
+  { n: 'INDIA', lo: 79, la: 22, dx: 0, dy: 28 },
+  { n: 'CHINA', lo: 104, la: 35, dx: 10, dy: -18 },
+  { n: 'JAPAN', lo: 138, la: 36, dx: 34, dy: 20 },
 ];
-const links = [[0,1],[1,3],[0,8],[8,2],[2,4],[3,5],[8,4],[4,6],[5,7],[6,7],[3,8],[6,4]];
-/** Quadratic arcs bowed perpendicular to the chord, so routes curve the way
- *  great circles look on a flat projection. */
-const arcs = links.map(([a, b]) => {
-  const [x1, y1] = ports[a], [x2, y2] = ports[b];
+const idx = (n: string) => HUBS.findIndex((h) => h.n === n);
+const LINKS: [string, string][] = [
+  ['UNITED STATES','CHINA'],['UNITED STATES','GERMANY'],['UNITED STATES','CANADA'],
+  ['UNITED STATES','JAPAN'],['UNITED STATES','BRAZIL'],['CHINA','GERMANY'],['CHINA','INDIA'],
+  ['CHINA','JAPAN'],['GERMANY','FRANCE'],['GERMANY','ITALY'],['GERMANY','UNITED KINGDOM'],
+  ['UNITED KINGDOM','FRANCE'],['INDIA','UNITED STATES'],['BRAZIL','CHINA'],
+];
+const arcs = LINKS.map(([a, b]) => {
+  const A = HUBS[idx(a)], B = HUBS[idx(b)];
+  const x1 = px(A.lo), y1 = py(A.la), x2 = px(B.lo), y2 = py(B.la);
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-  return `M ${x1} ${y1} Q ${mx - (dy / len) * len * 0.22} ${my + (dx / len) * len * 0.22} ${x2} ${y2}`;
+  return `M ${x1} ${y1} Q ${mx - (dy / len) * len * 0.2} ${my + (dx / len) * len * 0.2} ${x2} ${y2}`;
 });
 ---
 
-<Shell accentDark={accentDark} accentLight={accentLight}>
+<Shell accentDark={accentDark} accentLight={accentLight} aspect={W / H}>
   <svg class="ck-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
     <g id="geo-routes">
-      {lat.map((y) => <line x1="60" y1={y} x2={W - 60} y2={y} stroke-width="0.8" />)}
-      {lon.map((x) => <line x1={x} y1="80" x2={x} y2={H - 80} stroke-width="0.8" />)}
-      {arcs.map((d) => <path d={d} fill="none" stroke-width="3" />)}
-      {ports.map(([x, y]) => <circle cx={x} cy={y} r="9" />)}
+      {Array.from({ length: 7 }, (_, i) => (
+        <line x1="0" y1={(i * H) / 6} x2={W} y2={(i * H) / 6} stroke-width="0.6" opacity="0.5" />
+      ))}
+      {Array.from({ length: 13 }, (_, i) => (
+        <line x1={(i * W) / 12} y1="0" x2={(i * W) / 12} y2={H} stroke-width="0.6" opacity="0.5" />
+      ))}
+      {LAND.map((p) => <polygon points={p} fill="none" stroke-width="2" />)}
+      {arcs.map((d) => <path d={d} fill="none" stroke-width="2.5" />)}
+      {HUBS.map((h) => <circle cx={px(h.lo)} cy={py(h.la)} r="8" />)}
+      {HUBS.map((h) => (
+        <text x={px(h.lo) + h.dx} y={py(h.la) + h.dy} text-anchor="middle" stroke="none"
+          font-family="JetBrains Mono, ui-monospace, monospace" font-size="15" font-weight="700" letter-spacing="1.5">{h.n}</text>
+      ))}
     </g>
   </svg>
   <svg class="ck-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"><use href="#geo-routes" /></svg>

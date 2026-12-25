@@ -3,25 +3,27 @@ import Shell from './Shell.astro';
 interface Props { accentDark: string; accentLight: string }
 const { accentDark, accentLight } = Astro.props;
 
-/** One mark lights, and the light spreads outward neighbour to neighbour.
- *  Each dot's delay is its distance from the origin, so the wave is emergent
- *  rather than choreographed. */
-const W = 1000, H = 620;
-const COLS = 22, ROWS = 13;
-const ox = 4, oy = 6;
+/** One mark lights, and the light spreads neighbour to neighbour. Each dot's
+ *  delay is its distance from the origin, so the wave is emergent rather than
+ *  choreographed. */
+const W = 1000, H = 640;
+const COLS = 22, ROWS = 13, ox = 4, oy = 6;
+const TOP = 96;
 const dots = Array.from({ length: COLS * ROWS }, (_, i) => {
   const c = i % COLS, r = Math.floor(i / COLS);
   return {
     x: 50 + (c * (W - 100)) / (COLS - 1),
-    y: 50 + (r * (H - 100)) / (ROWS - 1),
+    y: TOP + (r * (H - TOP - 50)) / (ROWS - 1),
     d: Math.hypot(c - ox, (r - oy) * 1.25),
     origin: c === ox && r === oy,
   };
 });
 ---
 
-<Shell accentDark={accentDark} accentLight={accentLight}>
+<Shell accentDark={accentDark} accentLight={accentLight} aspect={W / H}>
   <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <text class="st-title" x={W / 2} y="54" text-anchor="middle" fill="var(--tile)" stroke="none"
+      font-family="JetBrains Mono, ui-monospace, monospace" font-size="32" font-weight="700" letter-spacing="7">BUTTERFLY EFFECT</text>
     {dots.map((d) => (
       <circle class={d.origin ? 'st-dot st-origin' : 'st-dot'} style={`--d:${d.d.toFixed(2)}`}
         cx={d.x} cy={d.y} r={d.origin ? 11 : 5} fill="var(--tile)" />
@@ -30,16 +32,9 @@ const dots = Array.from({ length: COLS * ROWS }, (_, i) => {
 </Shell>
 
 <style is:inline>
-  .st-dot {
-    transform-box: fill-box; transform-origin: center;
-    opacity: 0.08;
-    animation: st-lit 1.1s ease-out forwards;
-    animation-delay: calc(var(--d) * 0.085s);
-  }
+  .st-title { opacity: 0; animation: st-fade .6s ease-out forwards }
+  .st-dot { transform-box: fill-box; transform-origin: center; opacity: .08; animation: st-lit 1.1s ease-out forwards; animation-delay: calc(var(--d) * 0.085s) }
   .st-origin { animation-duration: .7s }
-  @keyframes st-lit {
-    0% { opacity: .08; transform: scale(1) }
-    35% { opacity: 1; transform: scale(1.9) }
-    100% { opacity: .75; transform: scale(1) }
-  }
+  @keyframes st-fade { to { opacity: 1 } }
+  @keyframes st-lit { 0% { opacity:.08; transform: scale(1) } 35% { opacity:1; transform: scale(1.9) } 100% { opacity:.75; transform: scale(1) } }
 </style>
