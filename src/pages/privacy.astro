@@ -6,7 +6,7 @@ import { SITE } from '../config/site';
 <PageLayout
   title="Privacy Policy"
   heading="Privacy Policy"
-  meta="Last updated 24 December 2026"
+  meta="Last updated 25 December 2026"
   description={`How ${SITE.name} handles visitor data — what is collected, what is not, and what is stored in your browser.`}
 >
   <p>
@@ -14,38 +14,106 @@ import { SITE } from '../config/site';
     match what the site actually does, and is updated when that changes.
   </p>
 
-  <h2>What is not collected</h2>
+  <p>
+    The short version: this site has no accounts, sets no cookies, and stores
+    nothing that identifies you. There is no record here with your name on it,
+    because no part of the site ever asks for one.
+  </p>
+
+  <h2>No accounts</h2>
+  <p>
+    There is no login, no signup and no newsletter. Nothing on this site is gated,
+    so there is no reason to collect an email address, and none is collected.
+  </p>
+
+  <h2>What happens when you interact</h2>
+  <p>Two features write something to a database. Neither records who you are.</p>
   <ul>
-    <li>No advertising or tracking cookies.</li>
-    <li>No third-party analytics that profile individuals.</li>
-    <li>No account is required to read anything here.</li>
     <li>
-      No content is loaded from third-party CDNs, so your IP address is not
-      disclosed to outside providers in the course of viewing a page.
+      <strong>Reactions.</strong> Choosing a reaction on a post increases a counter
+      for that post. What is stored is the post, the reaction and a running total —
+      a number going up by one. Nothing is stored that links a reaction to you.
+    </li>
+    <li>
+      <strong>Feedback.</strong> The form on the <a href="/contact">contact page</a>
+      stores the message you typed, the time, and the post it refers to if you sent
+      it from one. There is no name field, no email field and no hidden identifier.
+      Your IP address is not recorded alongside it.
     </li>
   </ul>
+  <p>
+    Feedback is private. It is read by the author and is never published on this
+    site, quoted, or shared with anyone else.
+  </p>
 
   <h2>Stored in your browser</h2>
   <p>
-    One item, in <code>localStorage</code>: your chosen colour theme, under the key
-    <code>ck-theme</code>. It never leaves your device and is not a cookie. Clearing
-    site data removes it.
+    Two items, both in <code>localStorage</code>, both staying on your device and
+    never transmitted anywhere:
+  </p>
+  <ul>
+    <li><code>ck-theme</code> — which colour theme you chose.</li>
+    <li>
+      <code>ck:reacted:&lt;post&gt;</code> — that you already reacted to a given
+      post, so the buttons stay settled when you come back.
+    </li>
+  </ul>
+  <p>
+    Neither is a cookie. Clearing site data in your browser removes both, and the
+    site carries on working without them. See the
+    <a href="/cookies">cookie matrix</a> for the full table.
+  </p>
+
+  <h2>Abuse prevention</h2>
+  <p>
+    To stop one person flooding the reaction counters or the feedback form, the
+    hosting platform counts recent requests per network address. This happens
+    inside the platform's own infrastructure, which already handles your
+    connection. No address is written to this site's database or kept in any
+    record it controls.
   </p>
 
   <h2>Server logs</h2>
   <p>
-    The site is served by a hosting provider which, like all web hosts, processes
-    request data such as IP address and user agent to deliver pages and absorb
-    attacks. That processing is the host's, under its own terms.
+    The site is served by a hosting provider which, like every web host, processes
+    request data such as IP address and user agent in order to deliver pages and
+    absorb attacks. That processing is the host's, under its own terms, and is not
+    something this site can switch off. It is also the one place where data about
+    your visit exists at all.
+  </p>
+
+  <h2>No third-party content</h2>
+  <p>
+    Every font, script, style and image is served from this domain. Nothing is
+    loaded from an outside CDN, analytics service or social widget, so viewing a
+    page does not disclose your address to any third party beyond the host above.
+    This is enforced by the site's Content Security Policy, not merely intended:
+    the browser itself blocks any request to another origin.
+  </p>
+
+  <h2>Requests about your data</h2>
+  <p>
+    Data protection law gives people the right to see, correct or delete personal
+    data held about them. This site holds none, which makes those requests
+    impossible to act on in the usual way — there is no record to look up, because
+    nothing stored here is connected to a person.
+  </p>
+  <p>
+    The one exception is feedback. If you sent a message and want it deleted, send
+    another one quoting enough of it to identify it, and it will be removed.
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    This site is not directed at children and collects no personal data from anyone,
+    of any age.
   </p>
 
   <h2>Changes to this policy</h2>
   <p>
-    <!-- TODO(Nikesh): this section must be rewritten before reader accounts,
-         reactions or the feedback form go live, and before 13 May 2027 when the
-         DPDP Act's substantive obligations become enforceable. -->
-    When features that process personal data are added, this policy will be
-    updated before they launch, and the date above will change.
+    If a feature is ever added that processes personal data, this policy will be
+    updated before it goes live and the date above will change. There is no plan to
+    add accounts, advertising or third-party analytics.
   </p>
 
   <h2>Contact</h2>

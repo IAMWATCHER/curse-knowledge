@@ -6,12 +6,12 @@ import { SITE } from '../config/site';
 <PageLayout
   title="Cookie Matrix"
   heading="Cookie Matrix"
-  meta="Last updated 24 December 2026"
-  description={`Cookies and local storage used by ${SITE.name} — currently none for tracking.`}
+  meta="Last updated 25 December 2026"
+  description={`Cookies and local storage used by ${SITE.name} — no cookies are set, and local storage holds only your theme choice.`}
 >
   <p>
     This site sets <strong>no cookies</strong>. There is no consent banner because
-    there is nothing to consent to.
+    there is nothing to consent to, and no tracker to refuse.
   </p>
 
   <h2>What is stored locally</h2>
@@ -26,19 +26,44 @@ import { SITE } from '../config/site';
         <td>Remembers whether you chose the dark, light or colour theme</td>
         <td>Until you clear site data</td>
       </tr>
+      <tr>
+        <td><code>ck:reacted:&lt;post&gt;</code></td>
+        <td>localStorage</td>
+        <td>
+          Remembers that you already reacted to a particular post, so the buttons
+          stay settled on a return visit. One entry per post you reacted to
+        </td>
+        <td>Until you clear site data</td>
+      </tr>
     </tbody>
   </table>
 
   <p>
-    This is not a cookie and is never transmitted to any server. It exists purely so
-    the site does not forget your theme between visits.
+    Neither is a cookie, and neither is ever transmitted to a server — they are
+    read and written by your browser alone. They hold a theme name and the word
+    you picked on a reaction button. Nothing in them identifies you, and the site
+    works normally if you delete them or block storage entirely.
+  </p>
+
+  <h2>Why there is no banner</h2>
+  <p>
+    Consent banners exist because sites place cookies that track people across
+    pages and sites. This one places none, loads nothing from third parties, and
+    runs no analytics, so a banner would be asking permission for something that
+    is not happening.
+  </p>
+
+  <h2>Your host may differ</h2>
+  <p>
+    The hosting provider operates its own infrastructure in front of this site and
+    may set a cookie of its own for security purposes, such as distinguishing
+    automated traffic from people. That is the host's, governed by its terms
+    rather than this policy, and it is not used by this site for any purpose.
   </p>
 
   <h2>If that changes</h2>
   <p>
-    <!-- TODO(Nikesh): update this table when reader accounts ship — a session
-         cookie will be required at that point. -->
-    If a feature is added that needs a cookie, this page and the
+    If a feature is ever added that needs a cookie, this page and the
     <a href="/privacy">privacy policy</a> will be updated before it goes live.
   </p>
 </PageLayout>
