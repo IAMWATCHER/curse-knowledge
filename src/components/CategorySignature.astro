@@ -1,26 +1,32 @@
 ---
 /**
- * Abstract per-category motion, drawn once in the header band and then left
- * settled.
+ * Full-screen category intro: plays once on arrival, then removes itself.
  *
- * Abstract rather than literal on purpose. A factual blog that opens a piece
- * about real conflict with cartoon tanks undermines itself; geometry carries
- * the category's character without depicting anything, so it never lands
- * badly on a grim subject.
+ * Tech & AI is a neural network — five fully connected layers — with a glow
+ * sweeping left to right along the connections, the way a signal propagates
+ * through one during a forward pass.
  *
- * It animates in and stops. Perpetual motion beside body text is a reading
- * tax, and the one thing a blog cannot afford is being tiring to read.
+ * Three constraints shape the implementation:
  *
- * Tech & AI is a signal propagating through a layered graph: it reaches the
- * input nodes, travels edge by edge, and lights the output. Built from <line>
- * and <circle> with `pathLength="1"`, which normalises every edge to the same
- * nominal length so each one draws at the same rate regardless of how long it
- * actually is — without that, short edges finish early and the propagation
- * looks ragged.
+ *  1. It must never block the reader. `pointer-events: none` throughout, no
+ *     focus trap, no scroll lock. A reader who starts scrolling immediately
+ *     scrolls; the overlay just fades over whatever they are doing.
  *
- * Costs no layout: absolutely positioned inside the article's existing top
- * padding, so nothing moves when it renders.
+ *  2. It must not cost layout or paint. The network is drawn once as static
+ *     SVG; the motion is a clip-path wipe plus one translating beam — two
+ *     animated properties in total. Animating `stroke-dashoffset` on each of
+ *     the 105 connections instead would repaint every one of them per frame,
+ *     which is exactly the kind of thing that stutters on a low-end laptop.
+ *
+ *  3. It must be skippable. Under `prefers-reduced-motion` it does not render
+ *     at all. A full-viewport sweep is a genuine problem for vestibular
+ *     disorders, not a nicety.
+ *
+ * The scrim is translucent, so the page's own content still paints on
+ * schedule underneath and Largest Contentful Paint is unaffected.
  */
+import { hasSignature } from '../config/signatures';
+
 interface Props {
   category: string;
   accentDark: string;
@@ -29,143 +35,175 @@ interface Props {
 
 const { category, accentDark, accentLight } = Astro.props;
 
-// x, y in the 380x140 viewBox. Four layers, left to right.
-const NODES: { x: number; y: number; layer: number }[] = [
-  { x: 60, y: 58, layer: 0 },
-  { x: 60, y: 118, layer: 0 },
-  { x: 270, y: 30, layer: 1 },
-  { x: 270, y: 88, layer: 1 },
-  { x: 270, y: 146, layer: 1 },
-  { x: 490, y: 42, layer: 2 },
-  { x: 490, y: 88, layer: 2 },
-  { x: 490, y: 134, layer: 2 },
-  { x: 700, y: 60, layer: 3 },
-  { x: 700, y: 116, layer: 3 },
-];
+/** Layer sizes, input to output. Fully connected between neighbours. */
+const LAYERS = [4, 6, 6, 5, 3];
+const W = 1000;
+const H = 560;
+const PAD_Y = 70;
 
-// Deliberately not fully connected — every node joined to every other reads as
-// noise rather than as a network.
-const EDGES: [number, number][] = [
-  [0, 2], [0, 3], [1, 3], [1, 4],
-  [2, 5], [3, 5], [3, 6], [4, 7],
-  [5, 8], [6, 8], [6, 9], [7, 9],
-];
+const layerX = (i: number): number => 70 + (i * (W - 140)) / (LAYERS.length - 1);
 
-const STEP = 0.55; // seconds between layers
+const nodes: { x: number; y: number; layer: number }[] = [];
+LAYERS.forEach((count, li) => {
+  const usable = H - PAD_Y * 2;
+  for (let n = 0; n < count; n++) {
+    // Single-node layers would divide by zero; centre them instead.
+    const y = count === 1 ? H / 2 : PAD_Y + (n * usable) / (count - 1);
+    nodes.push({ x: layerX(li), y, layer: li });
+  }
+});
+
+const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
+for (let li = 0; li < LAYERS.length - 1; li++) {
+  const from = nodes.filter((n) => n.layer === li);
+  const to = nodes.filter((n) => n.layer === li + 1);
+  for (const a of from) for (const b of to) edges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+}
 ---
 
 {
-  category === 'tech-ai' && (
+  hasSignature(category) && (
     <div
-      class="ck-signature tile-themed"
+      class="ck-intro tile-themed"
       style={`--tile-d:${accentDark};--tile-l:${accentLight};`}
       aria-hidden="true"
       data-pagefind-ignore
     >
-      <svg viewBox="0 0 760 176" preserveAspectRatio="xMidYMid meet" focusable="false">
-        {EDGES.map(([from, to]) => {
-          const a = NODES[from];
-          const b = NODES[to];
-          return (
-            <line
-              class="ck-sig-edge"
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              pathLength="1"
-              style={`animation-delay:${(a.layer * STEP + 0.15).toFixed(2)}s`}
-            />
-          );
-        })}
-        {NODES.map((n) => (
-          <circle
-            class="ck-sig-node"
-            cx={n.x}
-            cy={n.y}
-            r={n.layer === 0 || n.layer === 3 ? 7 : 5.5}
-            style={`animation-delay:${(n.layer * STEP).toFixed(2)}s`}
-          />
-        ))}
-      </svg>
+      <div class="ck-intro-scrim" />
+
+      <div class="ck-intro-stage">
+        {/* Base: the whole network, dim, present from the first frame. */}
+        <svg class="ck-net ck-net-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+          {edges.map((e) => (
+            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
+          ))}
+          {nodes.map((n) => (
+            <circle cx={n.x} cy={n.y} r="9" />
+          ))}
+        </svg>
+
+        {/* Bright copy, revealed left to right by the wipe. */}
+        <svg
+          class="ck-net ck-net-live"
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {edges.map((e) => (
+            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
+          ))}
+          {nodes.map((n) => (
+            <circle cx={n.x} cy={n.y} r="9" />
+          ))}
+        </svg>
+
+        {/* The travelling glow that sits on the leading edge of the wipe. */}
+        <span class="ck-beam" />
+      </div>
     </div>
   )
 }
 
 <style>
-  /* Starts below the fixed header rather than at the article's box top, which
-     would put it behind the nav links. Fades out downward so the title reads
-     against clean background rather than across the graph. */
-  .ck-signature {
-    position: absolute;
-    top: 5rem;
-    left: 0;
-    right: 0;
-    height: 6rem;
+  .ck-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
     pointer-events: none;
-    overflow: hidden;
-    opacity: 0.6;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0 55%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0 55%, transparent 100%);
+    display: grid;
+    place-items: center;
+    /* 2.55s of motion, then a 0.45s fade. Gone at 3s, and `visibility` means
+       gone for assistive tech and hit-testing too, not merely transparent. */
+    animation: ck-intro-out 3s linear forwards;
   }
 
-  @media (min-width: 640px) {
-    .ck-signature {
-      top: 5.5rem;
-      height: 9rem;
-    }
+  .ck-intro-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--t-bg);
+    opacity: 0.82;
   }
 
-  .ck-signature svg {
+  .ck-intro-stage {
+    position: relative;
+    width: min(92vw, 1100px);
+    height: min(62vh, 620px);
+  }
+
+  .ck-net {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    display: block;
   }
 
-  .ck-sig-edge {
+  .ck-net line {
     stroke: var(--tile);
-    stroke-width: 1.6;
+    stroke-width: 1;
     fill: none;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: ck-sig-draw 0.55s ease-out forwards;
   }
 
-  .ck-sig-node {
+  .ck-net circle {
     fill: var(--tile);
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: ck-sig-node 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
   }
 
-  @keyframes ck-sig-draw {
+  .ck-net-dim {
+    opacity: 0.16;
+  }
+
+  .ck-net-live {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--tile));
+    /* Hidden, then uncovered left to right. One animated property for the
+       whole network rather than one per connection. */
+    clip-path: inset(0 100% 0 0);
+    animation: ck-wipe 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  }
+
+  .ck-net-live line {
+    stroke-width: 1.4;
+  }
+
+  .ck-beam {
+    position: absolute;
+    top: -4%;
+    bottom: -4%;
+    left: 0;
+    width: 14%;
+    background: linear-gradient(90deg, transparent, var(--tile), transparent);
+    opacity: 0.3;
+    filter: blur(14px);
+    transform: translateX(-110%);
+    animation: ck-beam 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  }
+
+  @keyframes ck-wipe {
     to {
-      stroke-dashoffset: 0;
+      clip-path: inset(0 0 0 0);
     }
   }
 
-  @keyframes ck-sig-node {
-    from {
+  @keyframes ck-beam {
+    to {
+      transform: translateX(725%);
+    }
+  }
+
+  @keyframes ck-intro-out {
+    0%,
+    85% {
+      opacity: 1;
+    }
+    100% {
       opacity: 0;
-      transform: scale(0.3);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
+      visibility: hidden;
     }
   }
 
-  /* Settled state, immediately. The graph is decoration; its information
-     content is identical without the motion. */
+  /* Not reduced — absent. A full-viewport sweep has no accessible reduced
+     form worth showing. */
   @media (prefers-reduced-motion: reduce) {
-    .ck-sig-edge {
-      stroke-dashoffset: 0;
-      animation: none;
-    }
-    .ck-sig-node {
-      opacity: 1;
-      animation: none;
+    .ck-intro {
+      display: none;
     }
   }
 </style>

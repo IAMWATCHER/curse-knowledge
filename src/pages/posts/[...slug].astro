@@ -6,7 +6,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
 import ReactionBar from '../../components/ReactionBar.astro';
 import CategorySignature from '../../components/CategorySignature.astro';
-import { hasSignature } from '../../config/signatures';
+import FeedbackForm from '../../components/FeedbackForm.astro';
 import { SITE } from '../../config/site';
 import {
   getPublishedPosts,
@@ -91,23 +91,18 @@ const breadcrumbs = {
 >
   {scopedCss && <style set:html={scopedCss} slot="head" />}
 
+  <CategorySignature
+    category={cat.slug}
+    accentDark={cat.accentDark}
+    accentLight={cat.accentLight}
+  />
+
   <article
-    class:list={[
-      'relative max-w-3xl mx-auto px-4 sm:px-6 pb-20',
-      // A signature needs its own band above the breadcrumb; without one the
-      // header keeps its usual compact spacing.
-      hasSignature(cat.slug) ? 'pt-[10.5rem] sm:pt-[13.5rem]' : 'pt-28 sm:pt-36',
-    ]}
+    class="max-w-3xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20"
     data-pagefind-body
     data-pagefind-filter={`category:${cat.label}`}
     data-pagefind-meta={`date:${formatDate(post.data.publishedAt)}`}
   >
-    <CategorySignature
-      category={cat.slug}
-      accentDark={cat.accentDark}
-      accentLight={cat.accentLight}
-    />
-
     <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase" data-pagefind-ignore>
       <ol class="flex items-center gap-2 text-ink3 flex-wrap">
         <li><a href="/" class="hover:text-accent transition-colors">Home</a></li>
@@ -190,6 +185,10 @@ const breadcrumbs = {
   </article>
 
   <ReactionBar slug={post.id} />
+
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-20 -mt-6">
+    <FeedbackForm slug={post.id} heading="Write me anything" />
+  </div>
 
   {
     related.length > 0 && (
