@@ -1,0 +1,171 @@
+---
+/**
+ * Abstract per-category motion, drawn once in the header band and then left
+ * settled.
+ *
+ * Abstract rather than literal on purpose. A factual blog that opens a piece
+ * about real conflict with cartoon tanks undermines itself; geometry carries
+ * the category's character without depicting anything, so it never lands
+ * badly on a grim subject.
+ *
+ * It animates in and stops. Perpetual motion beside body text is a reading
+ * tax, and the one thing a blog cannot afford is being tiring to read.
+ *
+ * Tech & AI is a signal propagating through a layered graph: it reaches the
+ * input nodes, travels edge by edge, and lights the output. Built from <line>
+ * and <circle> with `pathLength="1"`, which normalises every edge to the same
+ * nominal length so each one draws at the same rate regardless of how long it
+ * actually is — without that, short edges finish early and the propagation
+ * looks ragged.
+ *
+ * Costs no layout: absolutely positioned inside the article's existing top
+ * padding, so nothing moves when it renders.
+ */
+interface Props {
+  category: string;
+  accentDark: string;
+  accentLight: string;
+}
+
+const { category, accentDark, accentLight } = Astro.props;
+
+// x, y in the 380x140 viewBox. Four layers, left to right.
+const NODES: { x: number; y: number; layer: number }[] = [
+  { x: 60, y: 58, layer: 0 },
+  { x: 60, y: 118, layer: 0 },
+  { x: 270, y: 30, layer: 1 },
+  { x: 270, y: 88, layer: 1 },
+  { x: 270, y: 146, layer: 1 },
+  { x: 490, y: 42, layer: 2 },
+  { x: 490, y: 88, layer: 2 },
+  { x: 490, y: 134, layer: 2 },
+  { x: 700, y: 60, layer: 3 },
+  { x: 700, y: 116, layer: 3 },
+];
+
+// Deliberately not fully connected — every node joined to every other reads as
+// noise rather than as a network.
+const EDGES: [number, number][] = [
+  [0, 2], [0, 3], [1, 3], [1, 4],
+  [2, 5], [3, 5], [3, 6], [4, 7],
+  [5, 8], [6, 8], [6, 9], [7, 9],
+];
+
+const STEP = 0.55; // seconds between layers
+---
+
+{
+  category === 'tech-ai' && (
+    <div
+      class="ck-signature tile-themed"
+      style={`--tile-d:${accentDark};--tile-l:${accentLight};`}
+      aria-hidden="true"
+      data-pagefind-ignore
+    >
+      <svg viewBox="0 0 760 176" preserveAspectRatio="xMidYMid meet" focusable="false">
+        {EDGES.map(([from, to]) => {
+          const a = NODES[from];
+          const b = NODES[to];
+          return (
+            <line
+              class="ck-sig-edge"
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              pathLength="1"
+              style={`animation-delay:${(a.layer * STEP + 0.15).toFixed(2)}s`}
+            />
+          );
+        })}
+        {NODES.map((n) => (
+          <circle
+            class="ck-sig-node"
+            cx={n.x}
+            cy={n.y}
+            r={n.layer === 0 || n.layer === 3 ? 7 : 5.5}
+            style={`animation-delay:${(n.layer * STEP).toFixed(2)}s`}
+          />
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+<style>
+  /* Starts below the fixed header rather than at the article's box top, which
+     would put it behind the nav links. Fades out downward so the title reads
+     against clean background rather than across the graph. */
+  .ck-signature {
+    position: absolute;
+    top: 5rem;
+    left: 0;
+    right: 0;
+    height: 6rem;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0.6;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0 55%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0 55%, transparent 100%);
+  }
+
+  @media (min-width: 640px) {
+    .ck-signature {
+      top: 5.5rem;
+      height: 9rem;
+    }
+  }
+
+  .ck-signature svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .ck-sig-edge {
+    stroke: var(--tile);
+    stroke-width: 1.6;
+    fill: none;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: ck-sig-draw 0.55s ease-out forwards;
+  }
+
+  .ck-sig-node {
+    fill: var(--tile);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ck-sig-node 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+  }
+
+  @keyframes ck-sig-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes ck-sig-node {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* Settled state, immediately. The graph is decoration; its information
+     content is identical without the motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .ck-sig-edge {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+    .ck-sig-node {
+      opacity: 1;
+      animation: none;
+    }
+  }
+</style>

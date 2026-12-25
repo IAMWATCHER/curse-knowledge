@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react';
 import { SITE, NAV_LINKS } from '../config/site';
 import { CATEGORIES } from '../config/categories';
 import ThemeToggle from './ThemeToggle.astro';
+import ReadingProgress from './ReadingProgress.astro';
 ---
 
 <nav
@@ -57,6 +58,8 @@ import ThemeToggle from './ThemeToggle.astro';
       </button>
     </div>
   </div>
+
+  <ReadingProgress />
 </nav>
 
 <!-- Mobile menu. Rendered in the HTML and toggled with a class so there is no

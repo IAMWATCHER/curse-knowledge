@@ -1,0 +1,111 @@
+---
+/**
+ * Reading progress line, pinned to the bottom edge of the fixed header.
+ *
+ * Measures the article rather than the whole document, so it reaches 100% when
+ * the article ends rather than at the bottom of the footer — otherwise it sits
+ * at about 80% exactly when the reader has finished, which is worse than no
+ * indicator at all.
+ *
+ * Renders nothing on pages with no article, so it is safe to mount globally in
+ * the header.
+ *
+ * Driven by a transform on a fixed-size element, never by animating `width`:
+ * width changes force layout on every frame, transforms are composited.
+ */
+---
+
+<div class="ck-progress" aria-hidden="true" data-reading-progress hidden>
+  <span class="ck-progress-fill"></span>
+</div>
+
+<style>
+  .ck-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .ck-progress[hidden] {
+    display: none;
+  }
+
+  .ck-progress-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: var(--t-accent);
+    will-change: transform;
+  }
+
+  /* The accent is green on dark, amber on light and pure black on the colour
+     theme, so it carries on every background the header can take. The glow is
+     dropped outside the dark theme, where it would only muddy a solid colour. */
+  :global([data-theme='dark']) .ck-progress-fill {
+    box-shadow: 0 0 10px var(--t-accent);
+  }
+</style>
+
+<script>
+  (() => {
+    const bar = document.querySelector<HTMLElement>('[data-reading-progress]');
+    if (!bar) return;
+
+    const fill = bar.querySelector<HTMLElement>('.ck-progress-fill');
+    const article = document.querySelector<HTMLElement>('article[data-pagefind-body]');
+
+    // No article on this page: the header keeps its clean edge.
+    if (!fill || !article) return;
+
+    let start = 0;
+    let span = 0;
+
+    const measure = (): void => {
+      const rect = article.getBoundingClientRect();
+      start = rect.top + window.scrollY;
+      // The article is "finished" when its last line clears the viewport
+      // bottom, not when its top reaches it.
+      span = article.offsetHeight - window.innerHeight;
+      bar.hidden = span <= 0;
+    };
+
+    const paint = (): void => {
+      if (span <= 0) return;
+      const progress = (window.scrollY - start) / span;
+      const clamped = progress < 0 ? 0 : progress > 1 ? 1 : progress;
+      fill.style.transform = `scaleX(${clamped})`;
+    };
+
+    let ticking = false;
+    const onScroll = (): void => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        paint();
+        ticking = false;
+      });
+    };
+
+    measure();
+    paint();
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', () => {
+      measure();
+      paint();
+    });
+
+    // Images and fonts landing late change the article's height, so remeasure
+    // once everything has settled rather than trusting the first reading.
+    window.addEventListener('load', () => {
+      measure();
+      paint();
+    });
+  })();
+</script>

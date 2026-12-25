@@ -3,16 +3,15 @@
  * Per-post reaction bar.
  *
  * Deliberately NOT inside <article data-pagefind-body>, or every post would be
- * indexed as containing the words "corroborated", "unsettling" and "disputed"
- * and a search for any of them would return the whole archive.
+ * indexed as containing the words "agree", "unsettling" and "doubtful", and a
+ * search for any of them would return the whole archive.
  *
  * On dedup: one reaction per post per browser is enforced with localStorage,
  * which is soft — clearing storage or opening a private window lets someone
  * vote again. Enforcing it properly would mean storing a per-visitor
  * identifier (a hashed IP, a cookie id), which is exactly the personal data
  * this site has chosen not to hold. The server-side rate limit caps how fast
- * anyone can abuse that, and for a reaction counter that is the right trade.
- * These are a mood signal, not a ballot.
+ * anyone can abuse that, and for a mood signal that is the right trade.
  */
 import { REACTIONS } from '../config/reactions';
 
@@ -24,31 +23,32 @@ const { slug } = Astro.props;
 ---
 
 <section
-  class="max-w-3xl mx-auto px-4 sm:px-6 pb-16"
+  class="max-w-3xl mx-auto px-4 sm:px-6 pb-20"
   data-reaction-bar
   data-slug={slug}
   data-pagefind-ignore
 >
-  <h2 class="text-xs font-mono uppercase tracking-[0.2em] text-ink3 mb-4">Signal_Response</h2>
+  <h2 class="rx-title">Tell me what you think</h2>
 
-  <div class="flex flex-col sm:flex-row gap-3" role="group" aria-label="React to this post">
+  <div class="flex flex-col sm:flex-row gap-4 sm:gap-5" role="group" aria-label="React to this post">
     {
       REACTIONS.map((r) => (
         <button
           type="button"
+          class="rx-btn"
           data-kind={r.id}
-          class="reaction-btn group flex-1 flex items-center justify-between gap-3 border border-edge/40 px-4 py-3 font-mono text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          title={r.hint}
+          aria-label={`${r.label} — ${r.hint}`}
         >
-          <span class="flex items-center gap-2.5 min-w-0">
-            <span aria-hidden="true" class="text-accent text-sm shrink-0">
+          <span class="rx-face">
+            <span class="rx-glyph" aria-hidden="true">
               {r.glyph}
             </span>
-            <span class="flex flex-col min-w-0">
-              <span class="text-[11px] uppercase tracking-widest text-heading">{r.label}</span>
-              <span class="text-[11px] text-ink3">{r.hint}</span>
+            <span class="rx-label">{r.label}</span>
+            <span class="rx-count" data-count>
+              ·
             </span>
           </span>
-          <span data-count class="text-sm tabular-nums text-ink2 shrink-0">·</span>
         </button>
       ))
     }
@@ -56,7 +56,7 @@ const { slug } = Astro.props;
 
   <p
     data-reaction-status
-    class="mt-3 text-[11px] font-mono uppercase tracking-widest text-ink3 min-h-[1.2em]"
+    class="mt-4 text-[11px] font-mono uppercase tracking-widest text-ink3 min-h-[1.2em]"
     role="status"
     aria-live="polite"
   >
@@ -64,19 +64,123 @@ const { slug } = Astro.props;
 </section>
 
 <style>
-  /* Chosen over Tailwind's disabled: variants so the locked state reads the
-     same in all three themes, where accent and ink swap roles. */
-  .reaction-btn:disabled {
+  /* Heading: ruled above and below, which is what gives it presence without
+     needing a large type size that would compete with the article's own
+     headings. */
+  .rx-title {
+    border-top: 2px solid rgb(var(--t-edge));
+    border-bottom: 2px solid rgb(var(--t-edge));
+    padding: 0.7rem 0;
+    margin: 0 0 1.5rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: clamp(0.95rem, 2.6vw, 1.15rem);
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--t-heading);
+  }
+
+  /* The buttons.
+     The depth comes from a hard offset shadow rather than a gradient or a
+     rounded bevel — square edges and a solid displaced block read as a
+     mechanical key, which suits the terminal aesthetic. Gradients and large
+     radii are what make a 3D button look like a children's site. */
+  .rx-btn {
+    flex: 1 1 0;
+    display: block;
+    padding: 0;
+    border: 2px solid rgb(var(--t-edge));
+    background: var(--t-panel);
+    box-shadow: 4px 4px 0 0 rgb(var(--t-edge) / 0.55);
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 0.11s ease,
+      box-shadow 0.11s ease,
+      border-color 0.11s ease;
+    cursor: pointer;
+  }
+
+  .rx-face {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .rx-glyph {
+    font-size: 0.8rem;
+    line-height: 1;
+    color: var(--t-accent);
+    flex: none;
+  }
+
+  .rx-label {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--t-heading);
+    white-space: nowrap;
+  }
+
+  .rx-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--t-ink2);
+    flex: none;
+  }
+
+  .rx-btn:hover:not(:disabled),
+  .rx-btn:focus-visible {
+    border-color: var(--t-accent);
+    box-shadow: 6px 6px 0 0 var(--t-accent);
+    transform: translate3d(-2px, -2px, 0);
+  }
+
+  .rx-btn:focus-visible {
+    outline: 2px solid var(--t-accent);
+    outline-offset: 3px;
+  }
+
+  /* Pressed: the button travels the full depth of its own shadow and the
+     shadow collapses, so it reads as bottoming out rather than sliding. */
+  .rx-btn:active:not(:disabled) {
+    box-shadow: 0 0 0 0 var(--t-accent);
+    transform: translate3d(4px, 4px, 0);
+  }
+
+  .rx-btn:disabled {
     cursor: default;
   }
-  .reaction-btn[data-chosen] {
+
+  /* The one they chose stays depressed and accented. */
+  .rx-btn[data-chosen] {
     border-color: var(--t-accent);
+    box-shadow: 0 0 0 0 var(--t-accent);
+    transform: translate3d(4px, 4px, 0);
   }
-  .reaction-btn[data-chosen] [data-count] {
+  .rx-btn[data-chosen] .rx-count,
+  .rx-btn[data-chosen] .rx-label {
     color: var(--t-accent);
   }
-  .reaction-btn:disabled:not([data-chosen]) {
-    opacity: 0.45;
+
+  .rx-btn:disabled:not([data-chosen]) {
+    opacity: 0.4;
+  }
+
+  /* Travel is the part that causes trouble for vestibular sensitivity, so it
+     goes; the colour change still shows state. */
+  @media (prefers-reduced-motion: reduce) {
+    .rx-btn,
+    .rx-btn:hover:not(:disabled),
+    .rx-btn:active:not(:disabled),
+    .rx-btn[data-chosen] {
+      transform: none;
+    }
   }
 </style>
 
@@ -159,7 +263,7 @@ const { slug } = Astro.props;
               /* Dedup is best-effort. */
             }
             lock(kind);
-            say('Response logged');
+            say('Thanks — logged');
           } else if (res.status === 429) {
             unlock();
             say('Rate limited — try again shortly');

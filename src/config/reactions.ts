@@ -1,35 +1,35 @@
 /**
  * Reaction kinds.
  *
- * Single source of truth, imported by BOTH the Astro components that render
- * the buttons and the Worker that validates incoming writes. Keeping one list
- * means the API can never accept a kind the UI cannot show, and vice versa.
+ * Single source of truth, imported by BOTH the Astro component that renders
+ * the buttons and the Worker that validates incoming writes. One list means
+ * the API can never accept a kind the UI cannot show, and vice versa.
  *
- * Adding a kind needs no migration: rows are keyed by (slug, kind), so a new
- * id simply starts at zero. REMOVING one orphans its rows — they stop being
- * read but still occupy storage, so delete them explicitly if you ever do.
+ * The `id` values are database keys. Renaming one orphans every count already
+ * stored under the old name, so change `label` freely and `id` never. Adding a
+ * kind needs no migration — rows are keyed by (slug, kind), so a new id simply
+ * starts at zero.
  *
- * The three below are chosen to give usable signal on a site about contested
- * facts: agreement, unease, and dissent. The third matters most — a factual
- * blog with no way to register disagreement only ever hears from people who
- * already agree.
+ * The three below cover agreement, unease and doubt. The third matters most:
+ * a factual blog with no way to register disagreement only ever hears from
+ * people who already agree.
  */
 export const REACTIONS = [
   {
     id: 'corroborated',
-    label: 'CORROBORATED',
+    label: 'Agree',
     glyph: '▲',
-    hint: 'Matches what I know from elsewhere',
+    hint: 'This matches what I know',
   },
   {
     id: 'unsettling',
-    label: 'UNSETTLING',
+    label: 'Unsettling',
     glyph: '◆',
     hint: 'True, and I wish it were not',
   },
   {
     id: 'disputed',
-    label: 'DISPUTED',
+    label: 'Doubtful',
     glyph: '▼',
     hint: 'I think something here is wrong',
   },
