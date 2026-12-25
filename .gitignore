@@ -31,3 +31,6 @@ worker/post-slugs.json
 
 # Local-only wrangler config used for testing against a local D1 database.
 wrangler.test.jsonc
+
+# Posts deleted from the admin tool. Recoverable, never published.
+.post-trash/

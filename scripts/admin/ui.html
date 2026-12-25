@@ -16,6 +16,9 @@
         --bad: #f87171;
       }
       * { box-sizing: border-box; }
+      /* An explicit display on a selector beats the hidden attribute, which is
+         why the update checkbox was showing on new posts. */
+      [hidden] { display: none !important; }
       body {
         margin: 0;
         background: var(--bg);
@@ -57,8 +60,18 @@
       .row > button { flex: 0 0 auto; }
       .postlist { list-style: none; margin: 0; padding: 0; }
       .postlist li { margin-bottom: 2px; }
-      .postlist button { width: 100%; text-align: left; text-transform: none; letter-spacing: 0; padding: 7px 9px; border-color: transparent; }
-      .postlist button:hover { border-color: var(--edge); }
+      /* nowrap is load-bearing: the generic .row utility above sets flex-wrap:wrap, which pushed the delete button onto its own line. */
+      .postlist .row { display: flex; flex-wrap: nowrap; gap: 4px; align-items: stretch; }
+      .postlist .open { flex: 1 1 auto; min-width: 0; text-align: left; text-transform: none; letter-spacing: 0; padding: 7px 9px; border-color: transparent; }
+      .postlist .open:hover { border-color: var(--edge); }
+      .postlist .del { flex: 0 0 auto; padding: 0 9px; border-color: transparent; color: var(--dim); font-size: 15px; line-height: 1; }
+      .postlist .del:hover { border-color: var(--bad); color: var(--bad); }
+      .postlist .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #search { margin-bottom: 8px; }
+      #listwrap { border: none; padding: 0; margin: 0; }
+      #listwrap > summary { margin-bottom: 8px; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .empty { color: var(--dim); font-size: 12px; padding: 6px 2px; }
       .postlist .meta { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
       .tag { color: var(--warn); }
       .counter { font-size: 11px; color: var(--dim); }
@@ -95,8 +108,13 @@
     <main>
       <aside>
         <h2>Posts</h2>
-        <button id="new" class="primary" style="width: 100%; margin-bottom: 12px">+ New post</button>
-        <ul class="postlist" id="posts"></ul>
+        <button id="new" class="primary" style="width: 100%; margin-bottom: 10px">+ New post</button>
+        <label class="sr-only" for="search">Search posts</label>
+        <input type="text" id="search" placeholder="Search title, slug, tag…" autocomplete="off" />
+        <details id="listwrap" open>
+          <summary id="listcount">Posts</summary>
+          <ul class="postlist" id="posts"></ul>
+        </details>
       </aside>
 
       <section class="form">
@@ -128,6 +146,12 @@
         <input type="text" id="tags" />
 
         <label><input type="checkbox" id="draft" style="width: auto" /> Draft — excluded from the build, the sitemap and the API allowlist</label>
+
+        <label id="updatedWrap" hidden
+          ><input type="checkbox" id="markUpdated" style="width: auto" /> Record this as an update —
+          shows an "Updated" date on the post and in search results</label
+        >
+        <p class="note" id="updatedNote" hidden></p>
 
         <details open>
           <summary>Hero image</summary>
@@ -177,6 +201,8 @@
       const $ = (id) => document.getElementById(id);
       let categories = [];
       let editing = null;
+      let allPosts = [];
+      let existingUpdatedAt = '';
 
       const slugify = (s) =>
         s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -274,6 +300,62 @@
         } catch { /* preview only */ }
       }, 250);
 
+      const esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+      function renderList() {
+        const q = $('search').value.trim().toLowerCase();
+        const shown = !q
+          ? allPosts
+          : allPosts.filter((p) =>
+              [p.title, p.slug, p.category, (p.tags || []).join(' ')]
+                .join(' ')
+                .toLowerCase()
+                .includes(q)
+            );
+
+        $('listcount').textContent = q
+          ? `Posts — ${shown.length} of ${allPosts.length}`
+          : `Posts — ${allPosts.length}`;
+
+        $('posts').innerHTML = shown.length
+          ? shown
+              .map(
+                (p) => `<li><div class="row">
+                  <button class="open" data-slug="${esc2(p.slug)}">
+                    <span class="title">${esc2(p.title)}</span>
+                    <span class="meta">${p.updatedAt ? 'upd ' + esc2(p.updatedAt) : esc2(p.publishedAt)} · ${esc2(p.category)}${p.draft ? ' · <span class="tag">DRAFT</span>' : ''}</span>
+                  </button>
+                  <button class="del" data-del="${esc2(p.slug)}" title="Delete ${esc2(p.slug)}" aria-label="Delete ${esc2(p.title)}">&times;</button>
+                </div></li>`
+              )
+              .join('')
+          : '<li class="empty">Nothing matches.</li>';
+
+        for (const b of $('posts').querySelectorAll('button.open'))
+          b.addEventListener('click', () => openPost(b.dataset.slug));
+        for (const b of $('posts').querySelectorAll('button.del'))
+          b.addEventListener('click', () => removePost(b.dataset.del));
+      }
+
+      async function removePost(slug) {
+        if (!confirm(`Delete "${slug}"?\n\nIt moves to .post-trash/ in the project folder, so it can be recovered.`))
+          return;
+        try {
+          const res = await fetch('/api/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug }),
+          });
+          const data = await res.json();
+          if (!data.ok) return msg(data.errors ?? ['Delete failed']);
+          if (editing === slug) newPost();
+          await loadPosts();
+          msg([`Moved to ${data.movedTo}`, 'Run npm run build and push to remove it from the live site.'], true);
+        } catch (e) {
+          msg([String(e.message ?? e)]);
+        }
+      }
+
       async function loadPosts() {
         const res = await fetch('/api/bootstrap');
         const data = await res.json();
@@ -281,18 +363,8 @@
         $('category').innerHTML = categories
           .map((c) => `<option value="${c.slug}">${c.label}</option>`)
           .join('');
-
-        $('posts').innerHTML = data.posts
-          .map(
-            (p) => `<li><button data-slug="${p.slug}">${p.title}
-              <span class="meta">${p.publishedAt} · ${p.category}${p.draft ? ' · <span class="tag">DRAFT</span>' : ''}</span>
-            </button></li>`
-          )
-          .join('');
-
-        for (const b of $('posts').querySelectorAll('button')) {
-          b.addEventListener('click', () => openPost(b.dataset.slug));
-        }
+        allPosts = data.posts;
+        renderList();
       }
 
       async function openPost(slug) {
@@ -311,6 +383,13 @@
         $('body').value = body ?? '';
         $('css').value = data.customCss ?? '';
         $('save').textContent = 'Update post';
+        existingUpdatedAt = data.updatedAt ?? '';
+        $('updatedWrap').hidden = false;
+        $('markUpdated').checked = true;
+        $('updatedNote').hidden = false;
+        $('updatedNote').textContent = existingUpdatedAt
+          ? `Currently marked updated ${existingUpdatedAt}. Unticking leaves that date alone.`
+          : 'Untick for a typo fix that readers do not need to know about.';
         updateCounters();
         refreshPreview();
         msg([`Editing ${slug}.md`], true);
@@ -321,6 +400,10 @@
         for (const id of ['title', 'slug', 'description', 'tags', 'heroImage', 'heroAlt', 'body', 'css'])
           $(id).value = '';
         $('draft').checked = true;
+        existingUpdatedAt = '';
+        $('updatedWrap').hidden = true;
+        $('updatedNote').hidden = true;
+        $('markUpdated').checked = false;
         $('publishedAt').value = new Date().toISOString().slice(0, 10);
         $('category').value = categories[0].slug;
         $('save').textContent = 'Save post';
@@ -338,6 +421,7 @@
       $('body').addEventListener('input', refreshPreview);
       $('css').addEventListener('input', refreshPreview);
       $('new').addEventListener('click', newPost);
+      $('search').addEventListener('input', renderList);
 
       $('uploadBtn').addEventListener('click', async () => {
         const file = $('imageFile').files[0];
@@ -379,6 +463,9 @@
           body: $('body').value,
           customCss: $('css').value,
           overwrite: editing !== null && editing === $('slug').value.trim(),
+          markUpdated: editing !== null && $('markUpdated').checked,
+          keepUpdatedAt: Boolean(existingUpdatedAt),
+          updatedAt: existingUpdatedAt,
         };
         try {
           const res = await fetch('/api/save', {

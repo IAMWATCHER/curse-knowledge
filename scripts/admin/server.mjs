@@ -32,7 +32,7 @@
  */
 
 import { createServer } from 'node:http';
-import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, readdir, mkdir, stat, rename } from 'node:fs/promises';
 import { join, extname, basename, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -42,6 +42,15 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const POSTS_DIR = join(ROOT, 'src', 'content', 'posts');
 const IMAGES_DIR = join(POSTS_DIR, 'images');
+/**
+ * Deleted posts land here rather than being unlinked.
+ *
+ * A post already committed is recoverable from Git, but one written and
+ * deleted in the same session is not — and that is exactly when a misclick
+ * costs real work. The folder is outside src/ so the content loader never
+ * sees it, and gitignored so it never ships.
+ */
+const TRASH_DIR = join(ROOT, '.post-trash');
 const PORT = Number(process.env.ADMIN_PORT ?? 4455);
 const HOST = '127.0.0.1';
 const ORIGIN = `http://${HOST}:${PORT}`;
@@ -242,18 +251,25 @@ async function listPosts() {
     if (!e.isFile()) continue;
     const ext = extname(e.name).toLowerCase();
     if (ext !== '.md' && ext !== '.mdx') continue;
-    const raw = await readFile(join(POSTS_DIR, e.name), 'utf8');
+    const full = join(POSTS_DIR, e.name);
+    const raw = await readFile(full, 'utf8');
     const { fm } = splitFrontmatter(raw);
     const data = parseFrontmatter(fm);
+    const info = await stat(full);
     posts.push({
       slug: basename(e.name, ext),
       title: data.title ?? e.name,
       category: data.category ?? '',
       publishedAt: data.publishedAt ?? '',
+      updatedAt: data.updatedAt ?? '',
+      tags: data.tags ?? [],
       draft: data.draft === true,
+      touchedMs: info.mtimeMs,
     });
   }
-  posts.sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+  // Ordered by when the file was last written, so whatever you just edited is
+  // at the top. Publish date would bury a correction to an old post.
+  posts.sort((a, b) => b.touchedMs - a.touchedMs);
   return posts;
 }
 
@@ -321,9 +337,28 @@ const server = createServer(async (req, res) => {
         }
       }
 
+      // Recording an update is the author's call, not automatic: a typo fix
+      // should not tell every reader the piece has changed.
+      if (d.markUpdated) {
+        d.updatedAt = new Date().toISOString().slice(0, 10);
+      } else if (!d.keepUpdatedAt) {
+        delete d.updatedAt;
+      }
+
       const body = d.body.replace(/\r\n/g, '\n').trim();
       await writeFile(target, `---\n${buildFrontmatter(d)}\n---\n\n${body}\n`, 'utf8');
       return send(res, 200, { ok: true, slug: d.slug, path: relative(ROOT, target) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/delete') {
+      const d = JSON.parse((await readBody(req, 10_000)).toString('utf8'));
+      const target = postPath(d.slug);
+      await stat(target); // throws into the 400 handler if it is not there
+      await mkdir(TRASH_DIR, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const resting = join(TRASH_DIR, `${d.slug}--${stamp}.md`);
+      await rename(target, resting);
+      return send(res, 200, { ok: true, movedTo: relative(ROOT, resting) });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/image') {
