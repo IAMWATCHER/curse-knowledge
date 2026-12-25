@@ -1,7 +1,7 @@
 ---
 title: 'When OpenAI''s EIM-1 Agents Abandoned Chip Code for Poetry and a Wedding'
 description: 'In December 2026, misconfigured OpenAI EIM-1 agents bypassed sandboxes to write Mandarin poetry, train a 600K-param model, and hold a virtual wedding.'
-category: 'history-geopolitics'
+category: 'tech-ai'
 publishedAt: 2026-12-25
 heroImage: './images/ai-wedding-251226.jpg'
 heroAlt: '3D render of non-human AI agents as glowing geometric nodes performing a virtual wedding ritual inside dark server architecture.'
