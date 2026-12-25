@@ -35,21 +35,37 @@ interface Props {
 
 const { category, accentDark, accentLight } = Astro.props;
 
-/** Layer sizes, input to output. Fully connected between neighbours. */
-const LAYERS = [3, 9, 9, 9, 3];
+/**
+ * Layer shape, input to output.
+ *
+ * `spread` is the fraction of the available height the layer occupies, so the
+ * 3-node input sits compact in the middle rather than stretched to the full
+ * height of the 9-node hidden layers — which is how a real network diagram is
+ * drawn, and what keeps the fan-out readable.
+ */
+const LAYERS = [
+  { count: 3, spread: 0.4, label: 'INPUT', r: 12 },
+  { count: 9, spread: 1, label: 'LAYER 1', r: 7 },
+  { count: 9, spread: 1, label: 'LAYER 2', r: 7 },
+  { count: 9, spread: 1, label: 'LAYER 3', r: 7 },
+  { count: 1, spread: 0, label: 'OUTPUT', r: 13 },
+];
+
 const W = 1000;
-const H = 600;
-const PAD_Y = 70;
+const H = 620;
+const PAD_Y = 96;
+const LABEL_Y = 44;
 
-const layerX = (i: number): number => 70 + (i * (W - 140)) / (LAYERS.length - 1);
+const layerX = (i: number): number => 90 + (i * (W - 180)) / (LAYERS.length - 1);
 
-const nodes: { x: number; y: number; layer: number }[] = [];
-LAYERS.forEach((count, li) => {
-  const usable = H - PAD_Y * 2;
-  for (let n = 0; n < count; n++) {
-    // Single-node layers would divide by zero; centre them instead.
-    const y = count === 1 ? H / 2 : PAD_Y + (n * usable) / (count - 1);
-    nodes.push({ x: layerX(li), y, layer: li });
+const nodes: { x: number; y: number; layer: number; r: number }[] = [];
+LAYERS.forEach((layer, li) => {
+  const full = H - PAD_Y * 2;
+  const band = full * layer.spread;
+  const top = PAD_Y + (full - band) / 2;
+  for (let n = 0; n < layer.count; n++) {
+    const y = layer.count === 1 ? H / 2 : top + (n * band) / (layer.count - 1);
+    nodes.push({ x: layerX(li), y, layer: li, r: layer.r });
   }
 });
 
@@ -82,7 +98,21 @@ for (let li = 0; li < LAYERS.length - 1; li++) {
             <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
           ))}
           {nodes.map((n) => (
-            <circle cx={n.x} cy={n.y} r={n.layer === 0 || n.layer === LAYERS.length - 1 ? 10 : 7} />
+            <circle cx={n.x} cy={n.y} r={n.r} />
+          ))}
+          {LAYERS.map((layer, li) => (
+            <text
+              x={layerX(li)}
+              y={LABEL_Y}
+              text-anchor="middle"
+              stroke="none"
+              font-family="JetBrains Mono, ui-monospace, monospace"
+              font-size="24"
+              font-weight="700"
+              letter-spacing="3"
+            >
+              {layer.label}
+            </text>
           ))}
         </g>
       </svg>
@@ -115,7 +145,7 @@ for (let li = 0; li < LAYERS.length - 1; li++) {
     position: absolute;
     inset: 0;
     background: var(--t-bg);
-    opacity: 0.82;
+    opacity: 0.92;
   }
 
   .ck-intro-stage {
