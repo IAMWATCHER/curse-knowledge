@@ -36,9 +36,9 @@ interface Props {
 const { category, accentDark, accentLight } = Astro.props;
 
 /** Layer sizes, input to output. Fully connected between neighbours. */
-const LAYERS = [4, 6, 6, 5, 3];
+const LAYERS = [3, 9, 9, 9, 3];
 const W = 1000;
-const H = 560;
+const H = 600;
 const PAD_Y = 70;
 
 const layerX = (i: number): number => 70 + (i * (W - 140)) / (LAYERS.length - 1);
@@ -72,29 +72,24 @@ for (let li = 0; li < LAYERS.length - 1; li++) {
       <div class="ck-intro-scrim" />
 
       <div class="ck-intro-stage">
-        {/* Base: the whole network, dim, present from the first frame. */}
-        <svg class="ck-net ck-net-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+        {/* Geometry written once. The bright copy instances it with <use>, so
+          the 216 connections appear once in the HTML rather than twice.
+          stroke and fill are inheritable, so each copy styles the shared
+          geometry from its own parent. */}
+      <svg class="ck-net ck-net-dim" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+        <g id="ck-net-geo">
           {edges.map((e) => (
             <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
           ))}
           {nodes.map((n) => (
-            <circle cx={n.x} cy={n.y} r="9" />
+            <circle cx={n.x} cy={n.y} r={n.layer === 0 || n.layer === LAYERS.length - 1 ? 10 : 7} />
           ))}
-        </svg>
+        </g>
+      </svg>
 
-        {/* Bright copy, revealed left to right by the wipe. */}
-        <svg
-          class="ck-net ck-net-live"
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="xMidYMid meet"
-        >
-          {edges.map((e) => (
-            <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
-          ))}
-          {nodes.map((n) => (
-            <circle cx={n.x} cy={n.y} r="9" />
-          ))}
-        </svg>
+      <svg class="ck-net ck-net-live" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+        <use href="#ck-net-geo" />
+      </svg>
 
         {/* The travelling glow that sits on the leading edge of the wipe. */}
         <span class="ck-beam" />
@@ -136,31 +131,27 @@ for (let li = 0; li < LAYERS.length - 1; li++) {
     height: 100%;
   }
 
-  .ck-net line {
-    stroke: var(--tile);
-    stroke-width: 1;
-    fill: none;
-  }
-
-  .ck-net circle {
-    fill: var(--tile);
-  }
-
   .ck-net-dim {
-    opacity: 0.16;
+    stroke: var(--tile);
+    fill: var(--tile);
+    stroke-width: 1;
+    opacity: 0.13;
   }
 
   .ck-net-live {
+    stroke: var(--tile);
+    fill: var(--tile);
+    stroke-width: 1.5;
     opacity: 1;
-    filter: drop-shadow(0 0 6px var(--tile));
+    /* Two stacked shadows — a tight core and a wide bloom — is what reads as
+       neon. One shadow just looks blurred. Applied to the whole SVG, so it is
+       a single filter pass rather than 249 of them. */
+    filter: drop-shadow(0 0 3px var(--tile)) drop-shadow(0 0 12px var(--tile));
+    will-change: clip-path;
     /* Hidden, then uncovered left to right. One animated property for the
        whole network rather than one per connection. */
     clip-path: inset(0 100% 0 0);
     animation: ck-wipe 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
-  }
-
-  .ck-net-live line {
-    stroke-width: 1.4;
   }
 
   .ck-beam {
@@ -168,10 +159,12 @@ for (let li = 0; li < LAYERS.length - 1; li++) {
     top: -4%;
     bottom: -4%;
     left: 0;
-    width: 14%;
-    background: linear-gradient(90deg, transparent, var(--tile), transparent);
-    opacity: 0.3;
-    filter: blur(14px);
+    width: 16%;
+    background:
+      linear-gradient(90deg, transparent 38%, var(--tile) 50%, transparent 62%),
+      linear-gradient(90deg, transparent, var(--tile), transparent);
+    opacity: 0.45;
+    filter: blur(12px);
     transform: translateX(-110%);
     animation: ck-beam 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
   }
