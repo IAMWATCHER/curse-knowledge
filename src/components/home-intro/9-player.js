@@ -4,9 +4,9 @@
   const all = Object.keys(INTROS);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // THE ORDER. Works like a bag of eight cards: each visit takes one out at
-  // random, and the bag refills only when it is empty, so all eight play
-  // before any repeats. A new round never starts with the one just seen.
+  // THE ORDER. Works like a bag of cards: each visit takes one out at random,
+  // and the bag refills only when it is empty, so every intro plays before
+  // any repeats. A new round never starts with the one just seen.
   // The names already played are kept in the reader's own browser.
   const KEY = 'ck-intros';
   const playedSoFar = () => {
@@ -87,6 +87,8 @@
       window.dispatchEvent(new Event('ck:intro-end'));
     };
     stopCurrent = stop;
+    // If the graphics chip gives up, uncover the page at once.
+    canvas.addEventListener('contextlost', stop);
 
     // SKIPPING. A press, a key or a scroll ends it early, but only one made
     // here. The tail of a trackpad scroll, or the second half of a

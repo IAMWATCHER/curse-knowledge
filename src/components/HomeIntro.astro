@@ -1,8 +1,8 @@
 ---
 /**
- * Homepage intro: one of eight 3-second animations on every arrival. The
- * order is random, but all eight play before any repeats. The rules for the
- * order, skipping and the Back button are in ./home-intro/9-player.js.
+ * Homepage intro: a 3-second animation on every arrival. The order is
+ * random, but every one plays before any repeats. The rules for the order,
+ * skipping and the Back button are in ./home-intro/9-player.js.
  *
  * The drawings live in ./home-intro/, one file each. They are joined and
  * placed inside the page rather than loaded as a file, so the intro covers the
@@ -13,9 +13,11 @@
  *  - The page is fully loaded underneath, so search engines see no difference.
  *  - scripts/gen-headers.mjs adds this script's hash to the security policy.
  *
- * To add one: create a file that sets INTROS.<id>, then list it in
- * src/config/home-intros.ts so the preview page shows it.
+ * To add one: create <number>-<id>.js that sets INTROS.<id>, then list it in
+ * src/config/home-intros.ts. To remove one, take it off that list.
  */
+import { HOME_INTROS } from '../config/home-intros';
+
 const files = import.meta.glob<string>('./home-intro/*.js', {
   query: '?raw',
   import: 'default',
@@ -38,7 +40,9 @@ const THEMES = {
 };
 
 // Indentation and comment lines are dropped to keep the page small.
+const wanted = ['tools', ...HOME_INTROS.map((a) => a.id), 'player'];
 const code = Object.keys(files)
+  .filter((f) => wanted.includes(f.replace(/^.*\/\d+-|\.js$/g, '')))
   .sort()
   .map((f) => files[f])
   .join('\n')
