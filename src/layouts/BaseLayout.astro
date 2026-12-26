@@ -66,7 +66,9 @@ const baseJsonLd = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
@@ -131,6 +133,8 @@ const baseJsonLd = {
   </head>
 
   <body class:list={['font-mono antialiased', { 'has-waves': waves }]}>
+    <!-- First in the body, so the homepage intro covers the very first paint. -->
+    <slot name="intro" />
     {waves && <GridWaves />}
     <a
       href="#main"

@@ -1,0 +1,51 @@
+---
+/**
+ * Homepage intro: one of six 3-second animations, chosen at random per load.
+ *
+ * The drawings live in ./home-intro/, one file each. They are joined and
+ * placed inside the page rather than loaded as a file, so the intro covers the
+ * very first paint instead of appearing after the page has already shown.
+ *
+ *  - Any tap, key press or scroll skips it.
+ *  - Never shown under prefers-reduced-motion, or with JavaScript off.
+ *  - The page is fully loaded underneath, so search engines see no difference.
+ *  - scripts/gen-headers.mjs adds this script's hash to the security policy.
+ *
+ * To add one: create a file that sets INTROS.<id>, then list it in
+ * src/config/home-intros.ts so the preview page shows it.
+ */
+const files = import.meta.glob<string>('./home-intro/*.js', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** Six category colours in hue order, plus yellow to complete the rainbow. */
+const theme = (bg: string, ink: string, edge: string, col: string[], yellow: string) => ({
+  bg,
+  ink,
+  edge,
+  col,
+  rainbow: [col[0], col[1], yellow, ...col.slice(2)],
+});
+const THEMES = {
+  dark: theme('#000000', '#ffffff', '#000000', ['#ff5d7a', '#ff9340', '#2ee59d', '#22d3ee', '#5b8cff', '#b56bff'], '#ffd60a'),
+  light: theme('#ffffff', '#000000', '#ffffff', ['#f0214f', '#f97316', '#05a36b', '#06a3c7', '#2f5bea', '#8b2be2'], '#f5b800'),
+  // On pure red, warm colours vanish. These all stand clear of it.
+  color: theme('#ff0000', '#000000', '#000000', ['#ff9ad5', '#ffffff', '#4dff9a', '#4de8ff', '#2a35ff', '#c9a2ff'], '#ffe600'),
+};
+
+// Indentation and comment lines are dropped to keep the page small.
+const code = Object.keys(files)
+  .sort()
+  .map((f) => files[f])
+  .join('\n')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith('//'))
+  .join('\n');
+const script = `(() => {\nconst THEMES = ${JSON.stringify(THEMES)};\n${code}\n})();`;
+---
+
+<canvas id="ck-home-intro" aria-hidden="true" style="display:none;position:fixed;top:0;left:0;z-index:70"></canvas>
+<script is:inline set:html={script} />

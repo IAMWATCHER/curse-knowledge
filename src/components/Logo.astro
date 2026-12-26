@@ -1,0 +1,21 @@
+---
+/**
+ * The Broken Seal mark: a hexagon shaped like a C, one corner knocked loose,
+ * a text cursor inside.
+ *
+ * Two colours, both from the theme (rules in global.css): the seal takes the
+ * main ink, the loose corner and cursor take the accent. Size it with a class.
+ *
+ * The same drawing is saved in public/favicon.svg. Change both together.
+ */
+interface Props {
+  class?: string;
+}
+const { class: className = 'w-10 h-10' } = Astro.props;
+---
+
+<svg viewBox="2 1 62 62" class:list={['ck-logo shrink-0', className]} fill="none" stroke-width="6" stroke-linejoin="miter" aria-hidden="true">
+  <path d="M44 12.9 L32 6 L9.5 19 V45 L32 58 L54.5 45 V33" stroke="currentColor"></path>
+  <path d="M49.5 8.2 L59.5 14 V25" stroke="var(--t-accent)"></path>
+  <rect x="26" y="21" width="12" height="22" fill="var(--t-accent)"></rect>
+</svg>

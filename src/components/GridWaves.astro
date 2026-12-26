@@ -3,10 +3,12 @@
  * Moving latitude/longitude grid behind the page content.
  *
  * One fixed canvas at z-index -1, so it can never sit over text or take a
- * click. Two motions add together:
+ * click. What moves:
  *   - a slow swell that keeps the whole grid gently bending
- *   - pulses that start at random places and travel outwards, lighting the
- *     lines they pass
+ *   - waves that start at random places and travel outwards, each lighting the
+ *     lines it passes in one of the category colours
+ *   - small signals running along the lines
+ *   - a quick ripple from wherever the reader taps or clicks
  *
  * Cost control: drawn 30 times a second, not 60; stopped while the tab is
  * hidden; no library and no network request. Under prefers-reduced-motion it
@@ -47,14 +49,31 @@
   const ctx = canvas?.getContext('2d');
 
   if (canvas && ctx) {
-    /** [resting grid, lit line, node dot] as rgb triple + opacity */
+    /**
+     * line   the grid at rest, rgb triple + opacity
+     * lit    opacity of a stretch lit by a wave
+     * tints  wave and signal colours, rgb triples
+     */
     const PALETTE = {
-      dark: { line: '34 197 94 / .14', lit: '74 222 128 / .27', node: '250 204 21 / .5' },
-      light: { line: '20 83 45 / .11', lit: '21 128 61 / .2', node: '180 83 9 / .4' },
-      color: { line: '0 0 0 / .12', lit: '0 0 0 / .2', node: '0 0 0 / .32' },
-    } as const;
+      dark: {
+        line: '34 197 94 / .14',
+        lit: 0.3,
+        tints: ['74 222 128', '34 211 238', '192 132 252', '251 146 60', '251 113 133', '96 165 250'],
+      },
+      light: {
+        line: '20 83 45 / .11',
+        lit: 0.19,
+        tints: ['4 120 87', '14 116 144', '126 34 206', '194 65 12', '190 18 60', '29 78 216'],
+      },
+      color: {
+        line: '0 0 0 / .12',
+        lit: 0.24,
+        tints: ['0 0 0', '255 255 255', '255 230 0'],
+      },
+    };
 
-    type Pulse = { x: number; y: number; born: number; speed: number; power: number };
+    type Pulse = { x: number; y: number; born: number; speed: number; power: number; life: number; tint: number };
+    type Signal = { row: boolean; line: number; pos: number; v: number; tint: number };
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const FRAME_MS = 1000 / 30;
@@ -68,15 +87,33 @@
     let px = new Float32Array(0);
     let py = new Float32Array(0);
     let glow = new Float32Array(0);
+    let tint = new Uint8Array(0);
     let pulses: Pulse[] = [];
+    let signals: Signal[] = [];
+    let nextTint = Math.floor(Math.random() * 6);
     let nextPulse = 0;
     let last = 0;
     let raf = 0;
-    let colors: { line: string; lit: string; node: string } = PALETTE.dark;
+    let colors = PALETTE.dark;
 
     const readTheme = () => {
       const t = document.documentElement.getAttribute('data-theme');
       colors = PALETTE[t === 'light' || t === 'color' ? t : 'dark'];
+    };
+
+    /** A dot that runs the length of one grid line. `along` is 0 at the start. */
+    const newSignal = (along: number): Signal => {
+      const row = Math.random() < 0.5;
+      const cells = Math.floor((row ? ny : nx) / 3);
+      const length = row ? nx : ny;
+      const back = Math.random() < 0.5;
+      return {
+        row,
+        line: Math.floor(Math.random() * cells) * 3,
+        pos: (back ? 1 - along : along) * (length - 1),
+        v: (back ? -1 : 1) * (5 + Math.random() * 6),
+        tint: Math.floor(Math.random() * 6),
+      };
     };
 
     const resize = () => {
@@ -94,20 +131,22 @@
       px = new Float32Array(nx * ny);
       py = new Float32Array(nx * ny);
       glow = new Float32Array(nx * ny);
+      tint = new Uint8Array(nx * ny);
+      signals = Array.from({ length: w < 640 ? 5 : 11 }, () => newSignal(Math.random()));
     };
 
-    const addPulse = (now: number) => {
+    const addPulse = (now: number, tap?: { x: number; y: number }) => {
       pulses.push({
-        x: (Math.random() * 1.4 - 0.2) * w,
-        y: (Math.random() * 1.4 - 0.2) * h,
+        x: tap ? tap.x : (Math.random() * 1.4 - 0.2) * w,
+        y: tap ? tap.y : (Math.random() * 1.4 - 0.2) * h,
         born: now,
-        speed: 90 + Math.random() * 110,
-        power: 0.6 + Math.random() * 0.4,
+        speed: tap ? 300 : 90 + Math.random() * 110,
+        power: tap ? 1 : 0.6 + Math.random() * 0.4,
+        life: tap ? 2200 : 6500,
+        tint: nextTint++ % 6,
       });
-      nextPulse = now + 1100 + Math.random() * 1900;
+      if (!tap) nextPulse = now + 1000 + Math.random() * 1700;
     };
-
-    const LIFE = 6500;
 
     const layout = (now: number) => {
       const t = now / 1000;
@@ -121,6 +160,8 @@
           let dx = Math.sin(y * 0.0085 + t * 0.55) * swell + Math.sin((x + y) * 0.005 - t * 0.4) * swell;
           let dy = Math.cos(x * 0.0075 - t * 0.5) * swell + Math.sin((x - y) * 0.006 + t * 0.35) * swell;
           let lit = 0;
+          let best = 0;
+          let hue = 0;
           for (const p of pulses) {
             const age = now - p.born;
             const rx = x - p.x;
@@ -128,20 +169,27 @@
             const d = Math.sqrt(rx * rx + ry * ry) || 1;
             const off = (d - (age / 1000) * p.speed) / (gap * 1.15);
             if (off > 2.6 || off < -2.6) continue;
-            const fade = Math.sin((Math.PI * age) / LIFE);
+            const fade = Math.sin((Math.PI * age) / p.life);
             const e = Math.exp(-off * off) * fade * p.power;
             const push = (e * gap * 0.34) / d;
             dx += rx * push;
             dy += ry * push;
             lit += e;
+            if (e > best) {
+              best = e;
+              hue = p.tint;
+            }
           }
           const k = j * nx + i;
           px[k] = x + dx;
           py[k] = y + dy;
           glow[k] = lit > 1 ? 1 : lit;
+          tint[k] = hue;
         }
       }
     };
+
+    const hueOf = (n: number) => colors.tints[n % colors.tints.length];
 
     const draw = (now: number) => {
       layout(now);
@@ -164,42 +212,76 @@
       }
       ctx.stroke();
 
-      // Lit stretches, grouped into four strengths so it is four strokes.
-      ctx.strokeStyle = `rgb(${colors.lit})`;
-      ctx.lineWidth = 1.4;
-      for (let level = 1; level <= 4; level++) {
-        ctx.globalAlpha = level / 4;
+      // Lit stretches, sorted by colour and strength so each group is one stroke.
+      const groups: number[][] = [];
+      const add = (a: number, b: number) => {
+        const level = Math.ceil(((glow[a] + glow[b]) / 2 - 0.08) * 4.35);
+        if (level < 1) return;
+        const g = tint[a] * 4 + Math.min(level, 4) - 1;
+        (groups[g] ??= []).push(a, b);
+      };
+      for (let j = 0; j < ny; j += 3)
+        for (let i = 0; i < nx - 1; i++) add(j * nx + i, j * nx + i + 1);
+      for (let i = 0; i < nx; i += 3)
+        for (let j = 0; j < ny - 1; j++) add(j * nx + i, (j + 1) * nx + i);
+      ctx.lineWidth = 1.5;
+      groups.forEach((pairs, g) => {
+        ctx.strokeStyle = `rgb(${hueOf(Math.floor(g / 4))} / ${(((g % 4) + 1) / 4) * colors.lit})`;
         ctx.beginPath();
-        const seg = (a: number, b: number) => {
-          if (Math.ceil(((glow[a] + glow[b]) / 2 - 0.08) * 4.35) !== level) return;
-          ctx.moveTo(px[a], py[a]);
-          ctx.lineTo(px[b], py[b]);
-        };
-        for (let j = 0; j < ny; j += 3)
-          for (let i = 0; i < nx - 1; i++) seg(j * nx + i, j * nx + i + 1);
-        for (let i = 0; i < nx; i += 3)
-          for (let j = 0; j < ny - 1; j++) seg(j * nx + i, (j + 1) * nx + i);
+        for (let n = 0; n < pairs.length; n += 2) {
+          ctx.moveTo(px[pairs[n]], py[pairs[n]]);
+          ctx.lineTo(px[pairs[n + 1]], py[pairs[n + 1]]);
+        }
         ctx.stroke();
-      }
+      });
 
-      ctx.fillStyle = `rgb(${colors.node})`;
       for (let j = 0; j < ny; j += 3) {
         for (let i = 0; i < nx; i += 3) {
           const k = j * nx + i;
           if (glow[k] < 0.3) continue;
-          const s = 1.5 + glow[k] * 1.8;
-          ctx.globalAlpha = glow[k];
+          const s = 1.5 + glow[k] * 2;
+          ctx.fillStyle = `rgb(${hueOf(tint[k])} / ${glow[k] * colors.lit * 1.6})`;
           ctx.fillRect(px[k] - s / 2, py[k] - s / 2, s, s);
         }
       }
+
+      // Signals: a bright head with a tail that follows the bend of the line.
+      ctx.lineCap = 'round';
+      for (const g of signals) {
+        const length = g.row ? nx : ny;
+        const way = Math.sign(g.v);
+        ctx.strokeStyle = `rgb(${hueOf(g.tint)} / ${colors.lit * 1.5})`;
+        for (let part = 0; part < 3; part++) {
+          ctx.lineWidth = 2.4 - part * 0.6;
+          ctx.globalAlpha = 1 - part * 0.32;
+          ctx.beginPath();
+          for (let n = 0; n <= 2; n++) {
+            const at = Math.min(length - 1.001, Math.max(0, g.pos - way * (part + n / 2)));
+            const f = Math.floor(at);
+            const a = g.row ? g.line * nx + f : f * nx + g.line;
+            const b = a + (g.row ? 1 : nx);
+            const x = px[a] + (px[b] - px[a]) * (at - f);
+            const y = py[a] + (py[b] - py[a]) * (at - f);
+            n ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
       ctx.globalAlpha = 1;
+      ctx.lineCap = 'butt';
     };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (now - last < FRAME_MS - 2) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      pulses = pulses.filter((p) => now - p.born < LIFE);
+      pulses = pulses.filter((p) => now - p.born < p.life);
+      signals = signals.map((g) => {
+        g.pos += g.v * dt;
+        const length = g.row ? nx : ny;
+        return g.pos < 0 || g.pos > length - 1 ? newSignal(0) : g;
+      });
       if (now >= nextPulse) addPulse(now);
       draw(now);
     };
@@ -215,7 +297,12 @@
     readTheme();
     resize();
     draw(0);
-    play();
+    // On the homepage, hold still until the intro has finished.
+    if (document.getElementById('ck-home-intro')) {
+      window.addEventListener('ck:intro-end', play, { once: true });
+    } else {
+      play();
+    }
 
     new MutationObserver(() => {
       readTheme();
@@ -228,6 +315,14 @@
         if (canvas.clientWidth === w && canvas.clientHeight === h) return;
         resize();
         draw(last);
+      },
+      { passive: true }
+    );
+    // Only listens: the tap still does whatever it was going to do.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (raf && pulses.length < 9) addPulse(last, { x: e.clientX, y: e.clientY });
       },
       { passive: true }
     );

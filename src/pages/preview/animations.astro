@@ -18,6 +18,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import CategorySignature from '../../components/CategorySignature.astro';
 import { ANIMATIONS, animationsFor } from '../../config/animations';
 import { CATEGORIES } from '../../config/categories';
+import { HOME_INTROS } from '../../config/home-intros';
 
 const accents = (slug: string) => {
   const c = CATEGORIES.find((x) => x.slug === slug);
@@ -51,6 +52,27 @@ const accents = (slug: string) => {
       Your system is set to reduce motion, so these are disabled — which is the intended behaviour
       on the live site too. Turn that setting off to preview them.
     </p>
+
+    <div class="mb-10">
+      <h2 class="text-xs font-mono uppercase tracking-[0.2em] text-ink3 border-b border-edge/30 pb-2 mb-4">
+        Homepage intros
+      </h2>
+      <p class="text-[12px] text-ink3 mb-4">
+        Visitors get one of these at random. Each link opens the homepage with that one playing.
+      </p>
+      <div class="grid gap-3 sm:grid-cols-3">
+        {HOME_INTROS.map((a) => (
+          <a
+            href={`/?intro=${a.id}`}
+            data-astro-prefetch="false"
+            class="text-left border border-edge/40 px-4 py-3 hover:border-accent transition-colors"
+          >
+            <span class="block font-mono text-[11px] uppercase tracking-widest text-heading mb-1">{a.name}</span>
+            <span class="block text-[12px] text-ink3 leading-snug">{a.blurb}</span>
+          </a>
+        ))}
+      </div>
+    </div>
 
     {
       CATEGORIES.map((cat) => (

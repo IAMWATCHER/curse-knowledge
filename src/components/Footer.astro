@@ -1,5 +1,5 @@
 ---
-import { Lock } from 'lucide-react';
+import Logo from './Logo.astro';
 import { SITE, FOOTER_LINKS } from '../config/site';
 import { CATEGORIES } from '../config/categories';
 
@@ -13,7 +13,7 @@ const year = new Date().getFullYear();
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 mb-12">
       <div class="space-y-4">
         <div class="flex items-center gap-2 mb-5">
-          <Lock className="w-5 h-5 text-accent" aria-hidden="true" />
+          <Logo class="w-8 h-8" />
           <span class="text-lg sm:text-xl font-bold text-ink">{SITE.name}</span>
         </div>
         <p class="text-sm text-ink3 leading-relaxed font-mono">

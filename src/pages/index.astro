@@ -5,6 +5,7 @@ import PostCard from '../components/PostCard.astro';
 import NeonCursorTrail from '../components/NeonCursorTrail.astro';
 import TerminalLiveFeed from '../components/TerminalLiveFeed.astro';
 import HackingGlobe from '../components/HackingGlobe.astro';
+import HomeIntro from '../components/HomeIntro.astro';
 import { SITE } from '../config/site';
 import { getPublishedPosts, getCategoryCounts } from '../lib/posts';
 
@@ -32,6 +33,8 @@ const GREETINGS = [
   ogType="website"
   waves
 >
+  <HomeIntro slot="intro" />
+
   <!-- Decorative, framework-free. Both self-gate: the trail refuses to run
        on touch devices or under reduced-motion, and the feed stays hidden
        until a scan is started. -->

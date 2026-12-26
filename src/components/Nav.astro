@@ -1,7 +1,7 @@
 ---
-import { Lock } from 'lucide-react';
 import { SITE, NAV_LINKS } from '../config/site';
 import { CATEGORIES } from '../config/categories';
+import Logo from './Logo.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import ReadingProgress from './ReadingProgress.astro';
 ---
@@ -15,11 +15,7 @@ import ReadingProgress from './ReadingProgress.astro';
     <!-- Brand. The original used a fixed text-2xl which overflowed below
          ~400px; this scales and drops the root@ prefix on narrow screens. -->
     <a href="/" class="flex items-center gap-2 sm:gap-3 min-w-0 group" aria-label={`${SITE.name} home`}>
-      <span
-        class="shrink-0 w-9 h-9 sm:w-10 sm:h-10 border-2 border-accent bg-panel flex items-center justify-center text-accent fx-glow-accent"
-      >
-        <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-      </span>
+      <Logo class="w-9 h-9 sm:w-11 sm:h-11" />
       <span class="font-bold tracking-tight text-ink truncate text-sm sm:text-xl lg:text-2xl">
         <span class="text-accent hidden sm:inline">root@</span><span>{SITE.name}</span><span
           class="text-accent motion-safe:animate-pulse hidden min-[400px]:inline">:~#</span
@@ -72,8 +68,11 @@ import ReadingProgress from './ReadingProgress.astro';
   aria-label="Site menu"
 >
   <div class="flex justify-between items-center mb-10 gap-3">
-    <span class="text-lg sm:text-2xl font-bold text-ink truncate">
-      <span class="text-accent">root@</span>{SITE.name}<span class="text-accent">:~#</span>
+    <span class="flex items-center gap-2.5 min-w-0">
+      <Logo class="w-9 h-9" />
+      <span class="text-lg sm:text-2xl font-bold text-ink truncate">
+        <span class="text-accent hidden min-[400px]:inline">root@</span>{SITE.name}<span class="text-accent hidden min-[400px]:inline">:~#</span>
+      </span>
     </span>
     <button
       id="menu-close"
