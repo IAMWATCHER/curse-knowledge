@@ -8,12 +8,13 @@ interface Props {
   /** Shown under the heading, e.g. "Last updated 24 December 2026" */
   meta?: string;
   noindex?: boolean;
+  waves?: boolean;
 }
 
-const { title, heading, description, meta, noindex = false } = Astro.props;
+const { title, heading, description, meta, noindex = false, waves = false } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description} noindex={noindex}>
+<BaseLayout title={title} description={description} noindex={noindex} waves={waves}>
   <section class="max-w-3xl mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-20">
     <nav aria-label="Breadcrumb" class="mb-6 text-xs font-mono tracking-widest uppercase">
       <ol class="flex items-center gap-2 text-ink3 flex-wrap">

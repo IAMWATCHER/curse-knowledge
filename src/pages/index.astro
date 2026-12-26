@@ -30,6 +30,7 @@ const GREETINGS = [
   title={SITE.name}
   description={SITE.description}
   ogType="website"
+  waves
 >
   <!-- Decorative, framework-free. Both self-gate: the trail refuses to run
        on touch devices or under reduced-motion, and the feed stays hidden
@@ -38,10 +39,6 @@ const GREETINGS = [
   <TerminalLiveFeed />
 
   <section class="relative pt-28 sm:pt-32 pb-16 sm:pb-20 px-4 sm:px-6 overflow-hidden">
-    <div class="absolute top-0 left-1/4 w-96 h-96 bg-ink/10 blur-[100px] rounded-full -z-10 motion-safe:animate-pulse"></div>
-    <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-accent/10 blur-[120px] rounded-full -z-10 motion-safe:animate-pulse [animation-delay:700ms]"></div>
-    <div class="fx-grid absolute inset-0 -z-20 pointer-events-none"></div>
-
     <div class="max-w-7xl mx-auto text-center space-y-7 sm:space-y-8 mt-8 sm:mt-12">
       <div class="flex flex-col items-center justify-center gap-3 mb-6 relative z-10">
         <span
@@ -58,14 +55,18 @@ const GREETINGS = [
         </div>
       </div>
 
-      <button
-        id="scan-btn"
-        type="button"
-        aria-pressed="false"
-        class="inline-block px-4 py-1.5 border border-edge/50 text-xs sm:text-sm font-medium mb-4 uppercase tracking-widest fx-glow-box transition-all cursor-pointer hover:bg-ink/10 active:scale-95 text-accent bg-panel max-w-full"
-      >
-        <span id="scan-label">&gt; Click here to initialize scan sequence...</span>
-      </button>
+      <!-- The slot keeps its height, so the page does not jump when the
+           button leaves it to sit at the bottom of the screen. -->
+      <div id="scan-slot" class="min-h-[2.75rem] flex items-center justify-center mb-4">
+        <button
+          id="scan-btn"
+          type="button"
+          aria-pressed="false"
+          class="inline-block px-4 py-1.5 border border-edge/50 text-xs sm:text-sm font-medium uppercase tracking-widest fx-glow-box transition-colors cursor-pointer hover:bg-ink/10 active:scale-95 text-accent bg-panel max-w-full"
+        >
+          <span id="scan-label">&gt; Click here to initialize scan sequence...</span>
+        </button>
+      </div>
 
       <h1
         class="text-4xl sm:text-5xl md:text-7xl font-black tracking-tighter max-w-4xl mx-auto leading-[1.05] uppercase relative z-10 text-heading text-balance"
@@ -127,7 +128,7 @@ const GREETINGS = [
   }
 
   <section
-    class="fx-crt bg-bg border-t border-edge/50 py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden z-10 font-sans"
+    class="fx-crt border-t border-edge/50 py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden z-10 font-sans"
   >
     <div class="max-w-7xl mx-auto relative z-10">
       <div class="flex flex-col md:flex-row gap-10 md:gap-12 items-center">
@@ -175,6 +176,43 @@ const GREETINGS = [
   </section>
 </BaseLayout>
 
+<style is:inline>
+  /* Stop button while a scan is running. Colours come from the theme:
+     yellow on black, amber on white, black on red. */
+  #scan-btn.is-scanning {
+    background: var(--t-accent);
+    color: var(--t-on-accent);
+    border-color: var(--t-accent);
+    font-weight: 800;
+    padding: 0.75rem 1.25rem;
+    animation: ck-stop-pulse 1.4s ease-out infinite;
+  }
+  #scan-btn.is-pinned {
+    position: fixed;
+    z-index: 55;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+  @media (max-width: 1023.98px) {
+    #scan-btn.is-scanning {
+      position: fixed;
+      z-index: 55;
+      left: 0.75rem;
+      right: 0.75rem;
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      max-width: 30rem;
+      margin-inline: auto;
+    }
+  }
+  @keyframes ck-stop-pulse {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--t-accent) 65%, transparent); }
+    to   { box-shadow: 0 0 0 14px color-mix(in srgb, var(--t-accent) 0%, transparent); }
+  }
+</style>
+
 <script is:inline define:vars={{ GREETINGS }}>
   (function () {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -184,15 +222,29 @@ const GREETINGS = [
     var label = document.getElementById('scan-label');
 
     // --- scan toggle: broadcasts to the TerminalLiveFeed island -----------
+    // While a scan runs the button turns solid (see .is-scanning below). It is
+    // pinned to the bottom of the screen on small devices, and on any device
+    // once the reader scrolls past it, because the rows stay on screen too.
+    var slot = document.getElementById('scan-slot');
     var scanning = false;
+    var slotVisible = true;
+    function pin() {
+      btn.classList.toggle('is-pinned', scanning && !slotVisible);
+    }
+    new IntersectionObserver(function (entries) {
+      slotVisible = entries[entries.length - 1].isIntersecting;
+      pin();
+    }).observe(slot);
+
     btn.addEventListener('click', function () {
       scanning = !scanning;
+      slot.style.height = scanning ? slot.offsetHeight + 'px' : '';
       btn.setAttribute('aria-pressed', String(scanning));
       label.textContent = scanning
         ? '> Click here to terminate scan sequence...'
         : '> Click here to initialize scan sequence...';
-      btn.classList.toggle('text-accent', !scanning);
-      btn.classList.toggle('text-ink', scanning);
+      btn.classList.toggle('is-scanning', scanning);
+      pin();
       window.dispatchEvent(new CustomEvent('ck:scan', { detail: scanning }));
     });
 

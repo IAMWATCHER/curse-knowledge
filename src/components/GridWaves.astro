@@ -1,0 +1,236 @@
+---
+/**
+ * Moving latitude/longitude grid behind the page content.
+ *
+ * One fixed canvas at z-index -1, so it can never sit over text or take a
+ * click. Two motions add together:
+ *   - a slow swell that keeps the whole grid gently bending
+ *   - pulses that start at random places and travel outwards, lighting the
+ *     lines they pass
+ *
+ * Cost control: drawn 30 times a second, not 60; stopped while the tab is
+ * hidden; no library and no network request. Under prefers-reduced-motion it
+ * draws one still frame.
+ *
+ * Readability: line strength is set per theme below, and text gets a thin
+ * halo in the background colour so a line never runs into a letter.
+ */
+---
+
+<canvas id="ck-waves" aria-hidden="true"></canvas>
+
+<style is:inline>
+  #ck-waves {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    /* lvh does not change when a phone's address bar hides, so no resize. */
+    height: 100vh;
+    height: 100lvh;
+    z-index: -1;
+    pointer-events: none;
+  }
+  /* <html> already paints the same colour. The body must let it through. */
+  body.has-waves { background-color: transparent; }
+  .has-waves footer { background-color: transparent; }
+  .has-waves footer .fx-grid { display: none; }
+  .has-waves :is(#site-nav, main, footer) {
+    text-shadow: 0 0 2px var(--t-bg), 0 0 3px var(--t-bg), 0 0 4px var(--t-bg),
+      0 0 6px var(--t-bg), 0 0 8px var(--t-bg);
+  }
+  .has-waves :is(button.is-scanning, .bg-accent) { text-shadow: none; }
+</style>
+
+<script>
+  const canvas = document.getElementById('ck-waves') as HTMLCanvasElement | null;
+  const ctx = canvas?.getContext('2d');
+
+  if (canvas && ctx) {
+    /** [resting grid, lit line, node dot] as rgb triple + opacity */
+    const PALETTE = {
+      dark: { line: '34 197 94 / .14', lit: '74 222 128 / .27', node: '250 204 21 / .5' },
+      light: { line: '20 83 45 / .11', lit: '21 128 61 / .2', node: '180 83 9 / .4' },
+      color: { line: '0 0 0 / .12', lit: '0 0 0 / .2', node: '0 0 0 / .32' },
+    } as const;
+
+    type Pulse = { x: number; y: number; born: number; speed: number; power: number };
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const FRAME_MS = 1000 / 30;
+
+    let w = 0;
+    let h = 0;
+    let gap = 60;
+    let step = 20;
+    let nx = 0;
+    let ny = 0;
+    let px = new Float32Array(0);
+    let py = new Float32Array(0);
+    let glow = new Float32Array(0);
+    let pulses: Pulse[] = [];
+    let nextPulse = 0;
+    let last = 0;
+    let raf = 0;
+    let colors: { line: string; lit: string; node: string } = PALETTE.dark;
+
+    const readTheme = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      colors = PALETTE[t === 'light' || t === 'color' ? t : 'dark'];
+    };
+
+    const resize = () => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Three sample points per cell keep the curves smooth.
+      gap = w < 640 ? 48 : 66;
+      step = gap / 3;
+      nx = Math.ceil(w / step) + 7;
+      ny = Math.ceil(h / step) + 7;
+      px = new Float32Array(nx * ny);
+      py = new Float32Array(nx * ny);
+      glow = new Float32Array(nx * ny);
+    };
+
+    const addPulse = (now: number) => {
+      pulses.push({
+        x: (Math.random() * 1.4 - 0.2) * w,
+        y: (Math.random() * 1.4 - 0.2) * h,
+        born: now,
+        speed: 90 + Math.random() * 110,
+        power: 0.6 + Math.random() * 0.4,
+      });
+      nextPulse = now + 1100 + Math.random() * 1900;
+    };
+
+    const LIFE = 6500;
+
+    const layout = (now: number) => {
+      const t = now / 1000;
+      const swell = gap * 0.13;
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          // Points inside a cell belong to no line.
+          if (i % 3 !== 0 && j % 3 !== 0) continue;
+          const x = (i - 3) * step;
+          const y = (j - 3) * step;
+          let dx = Math.sin(y * 0.0085 + t * 0.55) * swell + Math.sin((x + y) * 0.005 - t * 0.4) * swell;
+          let dy = Math.cos(x * 0.0075 - t * 0.5) * swell + Math.sin((x - y) * 0.006 + t * 0.35) * swell;
+          let lit = 0;
+          for (const p of pulses) {
+            const age = now - p.born;
+            const rx = x - p.x;
+            const ry = y - p.y;
+            const d = Math.sqrt(rx * rx + ry * ry) || 1;
+            const off = (d - (age / 1000) * p.speed) / (gap * 1.15);
+            if (off > 2.6 || off < -2.6) continue;
+            const fade = Math.sin((Math.PI * age) / LIFE);
+            const e = Math.exp(-off * off) * fade * p.power;
+            const push = (e * gap * 0.34) / d;
+            dx += rx * push;
+            dy += ry * push;
+            lit += e;
+          }
+          const k = j * nx + i;
+          px[k] = x + dx;
+          py[k] = y + dy;
+          glow[k] = lit > 1 ? 1 : lit;
+        }
+      }
+    };
+
+    const draw = (now: number) => {
+      layout(now);
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgb(${colors.line})`;
+      ctx.beginPath();
+      for (let j = 0; j < ny; j += 3) {
+        for (let i = 0; i < nx; i++) {
+          const k = j * nx + i;
+          i ? ctx.lineTo(px[k], py[k]) : ctx.moveTo(px[k], py[k]);
+        }
+      }
+      for (let i = 0; i < nx; i += 3) {
+        for (let j = 0; j < ny; j++) {
+          const k = j * nx + i;
+          j ? ctx.lineTo(px[k], py[k]) : ctx.moveTo(px[k], py[k]);
+        }
+      }
+      ctx.stroke();
+
+      // Lit stretches, grouped into four strengths so it is four strokes.
+      ctx.strokeStyle = `rgb(${colors.lit})`;
+      ctx.lineWidth = 1.4;
+      for (let level = 1; level <= 4; level++) {
+        ctx.globalAlpha = level / 4;
+        ctx.beginPath();
+        const seg = (a: number, b: number) => {
+          if (Math.ceil(((glow[a] + glow[b]) / 2 - 0.08) * 4.35) !== level) return;
+          ctx.moveTo(px[a], py[a]);
+          ctx.lineTo(px[b], py[b]);
+        };
+        for (let j = 0; j < ny; j += 3)
+          for (let i = 0; i < nx - 1; i++) seg(j * nx + i, j * nx + i + 1);
+        for (let i = 0; i < nx; i += 3)
+          for (let j = 0; j < ny - 1; j++) seg(j * nx + i, (j + 1) * nx + i);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `rgb(${colors.node})`;
+      for (let j = 0; j < ny; j += 3) {
+        for (let i = 0; i < nx; i += 3) {
+          const k = j * nx + i;
+          if (glow[k] < 0.3) continue;
+          const s = 1.5 + glow[k] * 1.8;
+          ctx.globalAlpha = glow[k];
+          ctx.fillRect(px[k] - s / 2, py[k] - s / 2, s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < FRAME_MS - 2) return;
+      last = now;
+      pulses = pulses.filter((p) => now - p.born < LIFE);
+      if (now >= nextPulse) addPulse(now);
+      draw(now);
+    };
+
+    const play = () => {
+      if (!raf && !still && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    const pause = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    readTheme();
+    resize();
+    draw(0);
+    play();
+
+    new MutationObserver(() => {
+      readTheme();
+      if (still) draw(0);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    window.addEventListener(
+      'resize',
+      () => {
+        if (canvas.clientWidth === w && canvas.clientHeight === h) return;
+        resize();
+        draw(last);
+      },
+      { passive: true }
+    );
+    document.addEventListener('visibilitychange', () => (document.hidden ? pause() : play()));
+  }
+</script>

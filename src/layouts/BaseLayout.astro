@@ -4,6 +4,7 @@ import { SITE } from '../config/site';
 import { DEFAULT_COLOR_BG, type Category } from '../config/categories';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+import GridWaves from '../components/GridWaves.astro';
 
 interface Props {
   title: string;
@@ -20,6 +21,8 @@ interface Props {
   jsonLd?: Record<string, unknown>[];
   publishedAt?: string;
   updatedAt?: string;
+  /** Moving grid behind the content. Home, about, contact, disclaimer, privacy. */
+  waves?: boolean;
 }
 
 const {
@@ -32,6 +35,7 @@ const {
   jsonLd = [],
   publishedAt,
   updatedAt,
+  waves = false,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
@@ -126,7 +130,8 @@ const baseJsonLd = {
     </script>
   </head>
 
-  <body class="font-mono antialiased">
+  <body class:list={['font-mono antialiased', { 'has-waves': waves }]}>
+    {waves && <GridWaves />}
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:bg-accent focus:text-on-accent focus:px-4 focus:py-2 focus:font-bold"

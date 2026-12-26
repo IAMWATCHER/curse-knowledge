@@ -1,16 +1,16 @@
 ---
 /**
- * Global statistics scan panel.
+ * Homepage scan panel: 10 live counters, then a list of constants.
  *
- * Figures come from src/lib/globalStats.ts, where each one is anchored to a
- * dated published baseline and extrapolated forward. See that file for why.
+ * Data lives in src/lib/globalStats.ts, with a source for every row.
  *
  *  - 10 Hz interval, not a per-frame re-render.
- *  - Formatters built once and reused.
- *  - Rows built once; only the value text node changes per tick.
- *  - Hidden below lg (it is 320px wide and fixed).
+ *  - Rows built once; only the counters' text nodes change per tick.
  *  - Pauses while the tab is hidden.
  *  - Driven by the ck:scan event so the hero headline stays static HTML.
+ *  - Large screens: floats beside the headline. Below lg there is no room
+ *    beside it, so it gets a solid backdrop and leaves a strip free at the
+ *    bottom for the pinned stop button (see index.astro).
  */
 ---
 
@@ -18,18 +18,37 @@
   id="ck-feed"
   aria-hidden="true"
   hidden
-  class="lg:flex fixed top-32 left-4 bottom-8 w-80 z-40 flex-col justify-start overflow-hidden pointer-events-none fx-glow-text"
+  class="fixed z-40 overflow-hidden fx-glow-text pointer-events-none lg:top-32 lg:left-4 lg:bottom-8 lg:w-80"
 >
-  <div class="absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-bg to-transparent z-10"></div>
   <div
     id="ck-feed-rows"
-    class="flex flex-col gap-1 text-[10px] leading-tight font-mono text-ink mt-8 relative z-0"
+    class="flex flex-col gap-1 text-[10px] leading-tight font-mono text-ink"
   >
   </div>
 </div>
 
+<style is:inline>
+  @media (max-width: 1023.98px) {
+    #ck-feed {
+      inset: 5rem 0.75rem calc(5.75rem + env(safe-area-inset-bottom, 0px));
+      max-width: 30rem;
+      margin-inline: auto;
+      padding: 0.75rem;
+      background: var(--t-bg);
+      border: 1px solid rgb(var(--t-edge) / 0.5);
+      /* Dims the rest of the page, so only the rows and the stop button stand out. */
+      box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--t-bg) 86%, transparent);
+      /* Short phones cannot fit every row, so the list scrolls. */
+      overflow-y: auto;
+      pointer-events: auto;
+      /* A filter over text changing ten times a second is costly on phones. */
+      filter: none;
+    }
+  }
+</style>
+
 <script>
-  import { GLOBAL_STATS, evaluate } from '../lib/globalStats';
+  import { GLOBAL_STATS, CONSTANTS, evaluate } from '../lib/globalStats';
 
   const FORMATTERS = new Map<number, Intl.NumberFormat>();
   for (const s of GLOBAL_STATS) {
@@ -48,7 +67,7 @@
   const BOOT = [
     '> ROOT_ACCESS_GRANTED',
     '> ESTABLISHING_SECURE_DATALINK...',
-    '> EXTRAPOLATING_FROM_BASELINES [OK]',
+    '> LIVE_COUNTERS',
   ];
   const UPDATE_MS = 100;
   const TYPE_MS = 80;
@@ -63,7 +82,7 @@
     let revealed = 0;
     let scanning = false;
 
-    const buildRow = (stat: (typeof GLOBAL_STATS)[number]) => {
+    const buildRow = (stat: { id: string; label: string; source: string; value?: string }) => {
       const row = document.createElement('div');
       row.className = 'flex justify-between gap-2 border-b border-edge/20 pb-0.5';
       row.title = stat.source;
@@ -76,7 +95,10 @@
       value.className = 'font-bold shrink-0';
 
       row.append(label, value);
-      valueNodes.set(stat.id, value);
+      // Constants arrive with their value and are never touched again. Only
+      // counters are registered for the ten-times-a-second update.
+      if (stat.value !== undefined) value.textContent = stat.value;
+      else valueNodes.set(stat.id, value);
       return row;
     };
 
@@ -87,14 +109,14 @@
         const node = valueNodes.get(stat.id);
         if (!node) continue;
         const v = FORMATTERS.get(stat.decimals ?? 0)!.format(evaluate(stat, now));
-        node.textContent = stat.unit === '$' ? `$${v}` : `${v}${stat.unit}`;
+        node.textContent = `${v}${stat.unit}`;
       }
     };
 
     const addFooter = () => {
       const f = document.createElement('div');
       f.className = 'text-ink3 mt-2 opacity-70';
-      f.textContent = '> MODELLED FROM PUBLISHED BASELINES — NOT LIVE TELEMETRY';
+      f.textContent = '> COUNTERS ARE CALCULATED FROM PUBLISHED RATES, NOT LIVE SENSORS';
       rowsEl.appendChild(f);
     };
 
@@ -106,12 +128,19 @@
         line.textContent = BOOT[revealed];
         rowsEl.appendChild(line);
       } else {
-        const stat = GLOBAL_STATS[revealed - BOOT.length];
-        if (stat) rowsEl.appendChild(buildRow(stat));
+        const i = revealed - BOOT.length;
+        if (i === GLOBAL_STATS.length) {
+          const head = document.createElement('div');
+          head.className = 'text-accent mt-2 mb-2';
+          head.textContent = '> CONSTANTS_ON_RECORD';
+          rowsEl.appendChild(head);
+        }
+        const row = i < GLOBAL_STATS.length ? GLOBAL_STATS[i] : CONSTANTS[i - GLOBAL_STATS.length];
+        if (row) rowsEl.appendChild(buildRow(row));
       }
       revealed++;
       update();
-      if (revealed < BOOT.length + GLOBAL_STATS.length) {
+      if (revealed < BOOT.length + GLOBAL_STATS.length + CONSTANTS.length) {
         typeTimer = window.setTimeout(typeNext, TYPE_MS);
       } else {
         typeTimer = null;

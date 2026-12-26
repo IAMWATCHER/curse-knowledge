@@ -1,19 +1,17 @@
 /**
- * Modelled global statistics for the homepage scan panel.
+ * Data for the homepage scan panel: 10 live counters, then a list of facts
+ * that never change.
  *
- * WHY THIS EXISTS
- * The original version computed every figure as `base + secondsSinceJan1 * rate`.
- * That is correct for year-to-date counters, but wrong for anything cumulative:
- * on 1 January the elapsed-seconds term resets to zero, so world population,
- * global debt and every other running total would visibly jump *backwards* to
- * their base value and re-climb. Over a few years the numbers would also drift
- * badly, because `base` was pinned to whenever the file was written.
+ * COUNTERS are extrapolations from a dated, published baseline — not live
+ * telemetry. Only figures whose rate is well known are allowed in here. The
+ * earlier list also had world debt, cyber attacks, AI model counts, ocean
+ * plastic and similar; published estimates for those disagree with each other
+ * by large margins, so a counter ticking in single units was false precision.
  *
- * Each figure is now anchored to a dated published baseline and extrapolated
- * forward from that date, so the arithmetic stays coherent indefinitely.
+ * CONSTANTS are defined values, physical properties or dates in history.
+ * They are printed once and never recalculated.
  *
- * These are EXTRAPOLATIONS, not live telemetry. Demographic and astronomical
- * figures are reliable for years; the economic ones are order-of-magnitude.
+ * To add a row, copy an existing one. Always fill in `source`.
  */
 
 const YEAR_MS = 365.2425 * 24 * 60 * 60 * 1000;
@@ -38,19 +36,9 @@ export type Stat = {
       v0: number;
       perYear: number;
       accelPerYear?: number;
-      min?: number;
-      max?: number;
     }
   | {
-      /** Exponential growth: value(t) = v0 * factor^t */
-      kind: 'compound';
-      epoch: number;
-      v0: number;
-      annualFactor: number;
-      max?: number;
-    }
-  | {
-      /** Genuinely resets each 1 January (orbital distance, YTD counters) */
+      /** Starts again from zero each 1 January (UTC) */
       kind: 'ytd';
       perSecond: number;
     }
@@ -60,6 +48,13 @@ export type Stat = {
       fn: (nowMs: number) => number;
     }
 );
+
+export type Constant = {
+  id: string;
+  label: string;
+  value: string;
+  source: string;
+};
 
 /**
  * Bitcoin supply from the real halving schedule rather than a flat rate.
@@ -87,23 +82,32 @@ function bitcoinSupply(nowMs: number): number {
   return Math.min(supply, MAX);
 }
 
+/** The rows that keep counting. Exactly ten. */
 export const GLOBAL_STATS: Stat[] = [
   {
-    kind: 'anchored',
-    id: 'humans_lived',
-    label: 'TOTAL_HUMANS_EVER_LIVED',
-    unit: '',
-    source: 'PRB estimate ~117bn ever born (2022); ~132m births/yr (UN WPP)',
-    epoch: at('2022-01-01T00:00:00Z'),
-    v0: 117_000_000_000,
-    perYear: 132_000_000,
+    /*
+     * Distance from the SUN, not from Earth. The Earth distance falls for
+     * about three months every year (we orbit faster than Voyager flies),
+     * which would make this counter run backwards from January to April.
+     *
+     * Baseline solved from NASA's published milestone: exactly one light-day
+     * (25,902,068,356 km) from Earth at 2026-11-18 10:16:07 UTC, with Earth's
+     * position on that date taken out. The same geometry reproduces the
+     * published 21 Jan 2027 peak and late-April low in Earth distance.
+     */
+    kind: 'fn',
+    id: 'voyager1',
+    label: 'VOYAGER_1_FROM_SUN',
+    unit: ' KM',
+    source: 'Derived from NASA: one light-day from Earth on 18 Nov 2026; ~16.9 km/s',
+    fn: (now) => 25_789_229_639 + ((now - at('2026-11-18T10:16:07Z')) / 1000) * 16.88,
   },
   {
     kind: 'anchored',
     id: 'pop',
-    label: 'CURRENT_GLOBAL_POPULATION',
+    label: 'WORLD_POPULATION',
     unit: '',
-    source: 'UN WPP 2024: 8,300,678,395 at 2026-07-01, +69.07m/yr, decelerating',
+    source: 'UN WPP 2024: 8,300,678,395 at 2026-07-01, +69.07m/yr, slowing',
     epoch: at('2026-07-01T00:00:00Z'),
     v0: 8_300_678_395,
     perYear: 69_065_325,
@@ -112,288 +116,111 @@ export const GLOBAL_STATS: Stat[] = [
     accelPerYear: -900_000,
   },
   {
-    kind: 'compound',
-    id: 'urban_pop',
-    label: 'GLOBAL_URBAN_POPULATION',
-    unit: '',
-    source: 'UN DESA: ~57% urban, growing ~1.65%/yr',
-    epoch: at('2026-07-01T00:00:00Z'),
-    v0: 4_730_000_000,
-    annualFactor: 1.0165,
-  },
-  {
     kind: 'anchored',
-    id: 'global_debt',
-    label: 'TOTAL_GLOBAL_DEBT',
-    unit: '$',
-    source: 'IIF Global Debt Monitor, order-of-magnitude extrapolation',
-    epoch: at('2026-01-01T00:00:00Z'),
-    v0: 330e12,
-    perYear: 13e12,
-  },
-  {
-    kind: 'anchored',
-    id: 'global_wealth',
-    label: 'TOTAL_GLOBAL_WEALTH',
-    unit: '$',
-    source: 'UBS Global Wealth Report, order-of-magnitude extrapolation',
-    epoch: at('2026-01-01T00:00:00Z'),
-    v0: 490e12,
-    perYear: 20e12,
-  },
-  {
-    kind: 'compound',
-    id: 'fiat_circ',
-    label: 'TOTAL_FIAT_IN_CIRCULATION',
-    unit: '$',
-    source: 'Aggregate narrow money (M0), rough estimate, ~4%/yr',
-    epoch: at('2026-01-01T00:00:00Z'),
-    v0: 45e12,
-    annualFactor: 1.04,
-  },
-  {
-    kind: 'compound',
-    id: 'data_exist',
-    label: 'TOTAL_DATA_IN_EXISTENCE',
-    unit: ' TB',
-    source: 'IDC Global DataSphere ~181 ZB (2025), ~22%/yr',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 181e9,
-    annualFactor: 1.22,
-  },
-  {
-    kind: 'compound',
-    id: 'iot_devices',
-    label: 'INTERNET_CONNECTED_DEVICES',
+    id: 'humans_born',
+    label: 'HUMANS_EVER_BORN_EST',
     unit: '',
-    source: 'IoT Analytics ~20.1bn connected devices (2025), ~13%/yr',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 20_100_000_000,
-    annualFactor: 1.13,
-  },
-  {
-    kind: 'compound',
-    id: 'compute',
-    label: 'GLOBAL_COMPUTING_POWER',
-    unit: ' PFLOPS',
-    decimals: 0,
-    source: 'TOP500 aggregate ~15 EFLOPS (2025); broad estimate',
-    epoch: at('2025-06-01T00:00:00Z'),
-    v0: 15_000,
-    annualFactor: 1.45,
-  },
-  {
-    kind: 'compound',
-    id: 'ai_models',
-    label: 'ARTIFICIAL_INTELLIGENCE_MODELS',
-    unit: '',
-    source: 'Public model-hub listings (~1.2m in 2025); broad estimate',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 1_200_000,
-    annualFactor: 1.6,
-  },
-  {
-    kind: 'anchored',
-    id: 'exoplanets',
-    label: 'KNOWN_EXOPLANETS',
-    unit: '',
-    source: 'NASA Exoplanet Archive passed 6,000 confirmed in 2025; ~320/yr',
-    epoch: at('2026-12-01T00:00:00Z'),
-    v0: 6_300,
-    perYear: 320,
-  },
-  {
-    kind: 'anchored',
-    id: 'satellites',
-    label: 'ACTIVE_ORBITAL_SATELLITES',
-    unit: '',
-    source: "McDowell's catalogue: 17,316 active at 2026-11-26; ~3,700/yr",
-    epoch: at('2026-11-26T00:00:00Z'),
-    v0: 17_316,
-    perYear: 3_700,
-  },
-  {
-    kind: 'anchored',
-    id: 'space_debris',
-    label: 'TRACKED_ORBITAL_OBJECTS',
-    unit: '',
-    source: 'planet4589.org: 35,163 catalogued objects at 2026-11-26',
-    epoch: at('2026-11-26T00:00:00Z'),
-    v0: 35_163,
-    perYear: 2_600,
+    source: 'PRB estimate, ~117bn ever born (2022); ~132m births/yr (UN WPP 2024)',
+    epoch: at('2022-01-01T00:00:00Z'),
+    v0: 117_000_000_000,
+    perYear: 132_000_000,
   },
   {
     kind: 'ytd',
     id: 'earth_orbit',
-    label: 'DISTANCE_AROUND_SUN_YTD',
+    label: 'EARTH_TRAVEL_THIS_YEAR',
     unit: ' KM',
-    decimals: 0,
-    source: "Earth's mean orbital speed, 29.78 km/s — genuinely resets 1 Jan",
+    source: "Earth's mean orbital speed, 29.78 km/s. Restarts each 1 January",
     perSecond: 29.78,
   },
   {
     kind: 'ytd',
-    id: 'gal_orbit',
-    label: 'GALACTIC_ORBIT_YTD',
-    unit: ' KM',
-    decimals: 0,
-    source: "Sun's orbital speed about the galactic centre, ~230 km/s",
-    perSecond: 230,
+    id: 'sun_mass',
+    label: 'SUN_MASS_LOST_THIS_YEAR',
+    unit: ' T',
+    source: 'Mass the Sun turns into light: 3.828e26 W / c² = 4.26 million tonnes/s',
+    perSecond: 4.2592e6,
+  },
+  {
+    // Seven decimals so the drift (about 1.2 nanometres a second) is visible.
+    kind: 'anchored',
+    id: 'moon_drift',
+    label: 'MOON_DRIFT_SINCE_1969',
+    unit: ' CM',
+    decimals: 7,
+    source: 'NASA lunar laser ranging: the Moon recedes 3.8 cm/yr; since Apollo 11',
+    epoch: at('1969-07-21T00:00:00Z'),
+    v0: 0,
+    perYear: 3.8,
   },
   {
     kind: 'ytd',
-    id: 'univ_exp',
-    label: 'HUBBLE_RECESSION_YTD',
-    unit: ' KM',
-    decimals: 0,
-    source: 'H0 70 km/s/Mpc at the ~14.25 Gpc horizon ≈ 997,500 km/s',
-    perSecond: 997_500,
+    id: 'lightning',
+    label: 'LIGHTNING_THIS_YEAR',
+    unit: ' FLASHES',
+    source: 'NASA Optical Transient Detector: 44 ± 5 flashes per second worldwide',
+    perSecond: 44,
   },
   {
-    kind: 'anchored',
-    id: 'forest',
-    label: 'GLOBAL_FOREST_COVER',
-    unit: ' HA',
-    decimals: 0,
-    source: 'FAO FRA 2020: 4.06bn ha, net loss ~4.7m ha/yr',
-    epoch: at('2020-01-01T00:00:00Z'),
-    v0: 4_060_000_000,
-    perYear: -4_700_000,
-    min: 0,
-  },
-  {
-    kind: 'anchored',
-    id: 'oil_res',
-    label: 'EST_REMAINING_OIL_BARRELS',
-    unit: ' BBL',
-    decimals: 0,
-    source: 'Proven reserves ~1.76tn bbl; consumption ~36.5bn bbl/yr',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 1.76e12,
-    perYear: -36.5e9,
-    min: 0,
-  },
-  {
-    kind: 'anchored',
-    id: 'co2_tons',
-    label: 'ATMOSPHERIC_CO2_MASS',
-    unit: ' TONS',
-    decimals: 0,
-    source: '~425 ppm x 7.82 Gt CO2/ppm; +2.4 ppm/yr ≈ +18.8 Gt/yr',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 3.324e12,
-    perYear: 18.8e9,
-  },
-  {
-    kind: 'anchored',
-    id: 'ocean_plastic',
-    label: 'OCEAN_PLASTIC_MASS',
-    unit: ' TONS',
-    decimals: 0,
-    source: 'UNEP: ~200 Mt accumulated, ~11 Mt/yr entering the ocean',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 200e6,
-    perYear: 11e6,
-  },
-  {
-    kind: 'anchored',
-    id: 'temp_anom',
-    label: 'GLOBAL_TEMP_ANOMALY',
-    unit: ' °C',
-    decimals: 4,
-    source: '~1.55 °C above 1850-1900 baseline (2024); trend ~+0.02 °C/yr',
-    epoch: at('2024-07-01T00:00:00Z'),
-    v0: 1.55,
-    perYear: 0.02,
-  },
-  {
-    kind: 'anchored',
-    id: 'sea_level',
-    label: 'SEA_LEVEL_RISE_SINCE_1900',
-    unit: ' MM',
-    decimals: 2,
-    source: 'GMSL ~232 mm since 1900; ~3.5 mm/yr, accelerating ~0.08 mm/yr²',
-    epoch: at('2025-01-01T00:00:00Z'),
-    v0: 232,
-    perYear: 3.5,
-    accelPerYear: 0.08,
+    kind: 'ytd',
+    id: 'co2',
+    label: 'FOSSIL_CO2_THIS_YEAR',
+    unit: ' T',
+    source: 'Global Carbon Budget 2026: 38.2 billion tonnes/yr from fossil sources',
+    perSecond: 1211,
   },
   {
     kind: 'fn',
     id: 'bitcoin',
-    label: 'TOTAL_BITCOINS_MINED',
+    label: 'BITCOINS_MINED',
     unit: ' BTC',
-    decimals: 4,
-    source: 'Exact halving schedule from block 840,000 (2024-04-20)',
+    decimals: 3,
+    source: 'Halving schedule from block 840,000 (2024-04-20), 10-minute blocks',
     fn: bitcoinSupply,
   },
   {
-    kind: 'ytd',
-    id: 'cyber_attack',
-    label: 'CYBER_ATTACKS_DETECTED_YTD',
-    unit: '',
-    decimals: 0,
-    source: 'Aggregate detection telemetry, ~4.7bn events/yr; broad estimate',
-    perSecond: 150,
-  },
-  {
-    kind: 'ytd',
-    id: 'malware',
-    label: 'MALWARE_VARIANTS_YTD',
-    unit: '',
-    decimals: 0,
-    source: 'AV-TEST: ~450,000 new samples/day ≈ 5.2/s',
-    perSecond: 5.2,
-  },
-  {
-    kind: 'ytd',
-    id: 'net_traffic',
-    label: 'INTERNET_TRAFFIC_YTD',
-    unit: ' TB',
-    decimals: 0,
-    source: 'Global IP traffic ~1.8 ZB/yr ≈ 57 TB/s, growing',
-    perSecond: 70,
-  },
-  {
-    kind: 'anchored',
-    id: 'renewables',
-    label: 'RENEWABLE_ENERGY_CAPACITY',
-    unit: ' MW',
-    decimals: 0,
-    source: 'IRENA: ~5,300 GW installed (2026), +~700 GW/yr',
-    epoch: at('2026-01-01T00:00:00Z'),
-    v0: 5_300_000,
-    perYear: 700_000,
+    kind: 'fn',
+    id: 'unix',
+    label: 'UNIX_TIME',
+    unit: ' S',
+    source: 'Seconds since 1 January 1970 UTC. The clock most computers count by',
+    fn: (now) => Math.floor(now / 1000),
   },
 ];
 
-/** Evaluate one statistic at a given instant. */
-export function evaluate(stat: Stat, nowMs: number): number {
-  let v: number;
+/** The rows that never change. */
+export const CONSTANTS: Constant[] = [
+  { id: 'c', label: 'SPEED_OF_LIGHT', value: '299,792,458 M/S', source: 'Exact, by definition of the metre' },
+  { id: 'zero', label: 'ABSOLUTE_ZERO', value: '-273.15 °C', source: 'Exact, by definition of the Celsius scale' },
+  { id: 'avogadro', label: 'ATOMS_IN_12G_OF_CARBON', value: '6.022 × 10²³', source: 'Avogadro constant, 6.02214076e23 per mole' },
+  { id: 'ly', label: 'ONE_LIGHT_YEAR', value: '9,460,730,472,581 KM', source: 'Speed of light × one Julian year' },
+  { id: 'au', label: 'EARTH_TO_SUN_AVERAGE', value: '149,597,871 KM', source: 'One astronomical unit (IAU 2012)' },
+  { id: 'sunlight', label: 'SUNLIGHT_REACHES_US_IN', value: '8 MIN 19 S', source: 'One astronomical unit ÷ speed of light = 499 s' },
+  { id: 'universe', label: 'AGE_OF_UNIVERSE', value: '13.8 BILLION YR', source: 'Planck 2018: 13.787 ± 0.020 billion years' },
+  { id: 'earth', label: 'AGE_OF_EARTH', value: '4.54 BILLION YR', source: 'Radiometric dating, ± 0.05 billion years' },
+  { id: 'equator', label: 'EARTH_EQUATOR_LENGTH', value: '40,075 KM', source: 'WGS 84 ellipsoid: 40,075.017 km' },
+  { id: 'escape', label: 'EARTH_ESCAPE_VELOCITY', value: '11.19 KM/S', source: 'NASA planetary fact sheet: 11.186 km/s' },
+  { id: 'everest', label: 'MOUNT_EVEREST_HEIGHT', value: '8,848.86 M', source: 'Joint Nepal–China survey, announced December 2020' },
+  { id: 'constantinople', label: 'FALL_OF_CONSTANTINOPLE', value: '29 MAY 1453', source: 'End of the Byzantine Empire' },
+  { id: 'sputnik', label: 'FIRST_SATELLITE_SPUTNIK', value: '4 OCT 1957', source: 'Launch date of Sputnik 1' },
+  { id: 'moon', label: 'FIRST_MOON_LANDING', value: '20 JUL 1969', source: 'Apollo 11 touchdown, 20:17 UTC' },
+  { id: 'ipv4', label: 'IPV4_ADDRESSES_POSSIBLE', value: '4,294,967,296', source: '2 to the power 32' },
+  { id: 'btccap', label: 'BITCOIN_HARD_LIMIT', value: '21,000,000 BTC', source: 'Fixed by the Bitcoin protocol' },
+  { id: 'rubik', label: 'RUBIKS_CUBE_STATES', value: '43,252,003,274,489,856,000', source: 'Exact number of reachable positions of a 3×3×3 cube' },
+];
 
+/** Evaluate one counter at a given instant. */
+export function evaluate(stat: Stat, nowMs: number): number {
   switch (stat.kind) {
     case 'anchored': {
       const t = (nowMs - stat.epoch) / YEAR_MS;
-      v = stat.v0 + stat.perYear * t + 0.5 * (stat.accelPerYear ?? 0) * t * t;
-      if (stat.min !== undefined) v = Math.max(stat.min, v);
-      if (stat.max !== undefined) v = Math.min(stat.max, v);
-      break;
-    }
-    case 'compound': {
-      const t = (nowMs - stat.epoch) / YEAR_MS;
-      v = stat.v0 * Math.pow(stat.annualFactor, t);
-      if (stat.max !== undefined) v = Math.min(stat.max, v);
-      break;
+      return stat.v0 + stat.perYear * t + 0.5 * (stat.accelPerYear ?? 0) * t * t;
     }
     case 'ytd': {
       const jan1 = Date.UTC(new Date(nowMs).getUTCFullYear(), 0, 1);
-      v = ((nowMs - jan1) / 1000) * stat.perSecond;
-      break;
+      return ((nowMs - jan1) / 1000) * stat.perSecond;
     }
     case 'fn':
-      v = stat.fn(nowMs);
-      break;
+      return stat.fn(nowMs);
   }
-
-  return v;
 }
