@@ -7,7 +7,7 @@ import { SITE } from '../config/site';
   waves
   title="Privacy Policy"
   heading="Privacy Policy"
-  meta="Last updated 25 December 2026"
+  meta="Last updated 26 December 2026"
   description={`How ${SITE.name} handles visitor data — what is collected, what is not, and what is stored in your browser.`}
 >
   <p>
@@ -49,7 +49,7 @@ import { SITE } from '../config/site';
 
   <h2>Stored in your browser</h2>
   <p>
-    Two items, both in <code>localStorage</code>, both staying on your device and
+    Three items, all in <code>localStorage</code>, all staying on your device and
     never transmitted anywhere:
   </p>
   <ul>
@@ -58,9 +58,13 @@ import { SITE } from '../config/site';
       <code>ck:reacted:&lt;post&gt;</code> — that you already reacted to a given
       post, so the buttons stay settled when you come back.
     </li>
+    <li>
+      <code>ck-intros</code> — which homepage animations have already played, so
+      you see all of them before one repeats.
+    </li>
   </ul>
   <p>
-    Neither is a cookie. Clearing site data in your browser removes both, and the
+    None of these is a cookie. Clearing site data in your browser removes them, and the
     site carries on working without them. See the
     <a href="/cookies/">cookie matrix</a> for the full table.
   </p>

@@ -9,4 +9,6 @@ export const HOME_INTROS = [
   { id: 'portals', name: 'Six portals', blurb: 'Fly through one ring per category, into the page.' },
   { id: 'time', name: 'Time machine', blurb: 'From the pyramids to the microchip in three seconds.' },
   { id: 'glass', name: 'Shattered glass', blurb: 'A stained-glass wall is struck and falls away.' },
+  { id: 'aurora', name: 'Aurora', blurb: 'Curtains of coloured light sway, then part in the middle.' },
+  { id: 'ink', name: 'Ink drops', blurb: 'Coloured drops land, bloom and mix, then clear.' },
 ] as const;

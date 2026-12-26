@@ -102,6 +102,11 @@
     // Reflect whatever the inline boot script already applied.
     paint(root.getAttribute('data-theme') || 'dark');
 
+    // The page came back from memory: the boot script has re-read the mode.
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) paint(root.getAttribute('data-theme') || 'dark');
+    });
+
     // Keep multiple tabs in sync.
     window.addEventListener('storage', function (e) {
       if (e.key === KEY && e.newValue) paint(e.newValue);

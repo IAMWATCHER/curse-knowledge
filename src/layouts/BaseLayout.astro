@@ -121,19 +121,26 @@ const baseJsonLd = {
          theme. Kept inline and synchronous on purpose. -->
     <script is:inline>
       (function () {
-        try {
-          var stored = localStorage.getItem('ck-theme');
-          var valid = stored === 'dark' || stored === 'light' || stored === 'color';
-          var theme = valid ? stored : 'dark';
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.getElementById('theme-color-meta');
-          if (meta) {
-            var cs = getComputedStyle(document.documentElement);
-            meta.setAttribute('content', cs.getPropertyValue('--t-bg').trim() || '#000000');
+        function apply() {
+          try {
+            var stored = localStorage.getItem('ck-theme');
+            var valid = stored === 'dark' || stored === 'light' || stored === 'color';
+            var theme = valid ? stored : 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+            var meta = document.getElementById('theme-color-meta');
+            if (meta) {
+              var cs = getComputedStyle(document.documentElement);
+              meta.setAttribute('content', cs.getPropertyValue('--t-bg').trim() || '#000000');
+            }
+          } catch (e) {
+            document.documentElement.setAttribute('data-theme', 'dark');
           }
-        } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
         }
+        apply();
+        // Back can restore this page from memory with the mode it had then.
+        window.addEventListener('pageshow', function (e) {
+          if (e.persisted) apply();
+        });
       })();
     </script>
   </head>

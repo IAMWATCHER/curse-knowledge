@@ -1,12 +1,14 @@
 ---
 /**
- * Homepage intro: one of six 3-second animations, chosen at random per load.
+ * Homepage intro: one of eight 3-second animations on every arrival. The
+ * order is random, but all eight play before any repeats. The rules for the
+ * order, skipping and the Back button are in ./home-intro/9-player.js.
  *
  * The drawings live in ./home-intro/, one file each. They are joined and
  * placed inside the page rather than loaded as a file, so the intro covers the
  * very first paint instead of appearing after the page has already shown.
  *
- *  - Any tap, key press or scroll skips it.
+ *  - A tap, key press or scroll skips it.
  *  - Never shown under prefers-reduced-motion, or with JavaScript off.
  *  - The page is fully loaded underneath, so search engines see no difference.
  *  - scripts/gen-headers.mjs adds this script's hash to the security policy.
@@ -47,5 +49,4 @@ const code = Object.keys(files)
 const script = `(() => {\nconst THEMES = ${JSON.stringify(THEMES)};\n${code}\n})();`;
 ---
 
-<canvas id="ck-home-intro" aria-hidden="true" style="display:none;position:fixed;top:0;left:0;z-index:70"></canvas>
 <script is:inline set:html={script} />

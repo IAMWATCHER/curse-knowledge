@@ -62,7 +62,7 @@ Easier: run `npm run admin` and write the post there. It also strips hidden data
 | `src/lib/posts.ts` | Post queries, date helpers, CSS sanitiser |
 | `src/lib/globalStats.ts` | Modelled figures for the homepage scan panel |
 | `src/components/` | Nav, footer, cards, homepage effects |
-| `src/components/home-intro/` | The six homepage intros |
+| `src/components/home-intro/` | The eight homepage intros |
 | `worker/` | The reactions and feedback API |
 | `src/pages/` | Routes |
 | `src/content/posts/` | The posts themselves |

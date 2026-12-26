@@ -6,8 +6,8 @@ import { SITE } from '../config/site';
 <PageLayout
   title="Cookie Matrix"
   heading="Cookie Matrix"
-  meta="Last updated 25 December 2026"
-  description={`Cookies and local storage used by ${SITE.name} — no cookies are set, and local storage holds only your theme choice.`}
+  meta="Last updated 26 December 2026"
+  description={`Cookies and local storage used by ${SITE.name} — no cookies are set, and the three small items kept in your browser never leave it.`}
 >
   <p>
     This site sets <strong>no cookies</strong>. There is no consent banner because
@@ -35,14 +35,24 @@ import { SITE } from '../config/site';
         </td>
         <td>Until you clear site data</td>
       </tr>
+      <tr>
+        <td><code>ck-intros</code></td>
+        <td>localStorage</td>
+        <td>
+          Remembers which homepage animations have already played, so you see all
+          of them before one repeats
+        </td>
+        <td>Until you clear site data</td>
+      </tr>
     </tbody>
   </table>
 
   <p>
-    Neither is a cookie, and neither is ever transmitted to a server — they are
-    read and written by your browser alone. They hold a theme name and the word
-    you picked on a reaction button. Nothing in them identifies you, and the site
-    works normally if you delete them or block storage entirely.
+    None of these is a cookie, and none is ever transmitted to a server — they are
+    read and written by your browser alone. They hold a theme name, the word you
+    picked on a reaction button and a short list of animation names. Nothing in
+    them identifies you, and the site works normally if you delete them or block
+    storage entirely.
   </p>
 
   <h2>Why there is no banner</h2>
