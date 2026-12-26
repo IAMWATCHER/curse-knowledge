@@ -91,7 +91,7 @@ import ReadingProgress from './ReadingProgress.astro';
     {
       CATEGORIES.map((cat) => (
         <a
-          href={`/category/${cat.slug}`}
+          href={`/category/${cat.slug}/`}
           class="text-base font-bold uppercase tracking-wider text-ink hover:text-accent transition-colors border-b border-edge/30 pb-2"
         >
           &gt; {cat.label}
@@ -166,6 +166,11 @@ import ReadingProgress from './ReadingProgress.astro';
 
     openBtn.addEventListener('click', openMenu);
     closeBtn.addEventListener('click', closeMenu);
+    // Turning a tablet sideways hides the menu by CSS. Close it properly, or
+    // the page behind would stay locked and refuse to scroll.
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', function (e) {
+      if (e.matches && !menu.classList.contains('hidden')) closeMenu();
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !menu.classList.contains('hidden')) closeMenu();
     });

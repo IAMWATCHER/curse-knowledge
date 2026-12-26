@@ -24,7 +24,13 @@
     "run_worker_first": ["/api/*"]
   },
 
-  "observability": { "enabled": true },
+  // Errors are logged; individual requests are not. Cloudflare's per-request
+  // "invocation logs" are on by default and keep details of each visitor's
+  // request in this account. The privacy page promises no such record.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
 
   "d1_databases": [
     {

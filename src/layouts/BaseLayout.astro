@@ -45,6 +45,12 @@ const fullTitle = title === SITE.name ? title : `${title} | ${SITE.name}`;
 const catBg = category?.colorBg ?? DEFAULT_COLOR_BG;
 const catAccentDark = category?.accentDark ?? '#34d399';
 
+/**
+ * JSON for a <script> block. Each "<" is written as \u003c, which means the
+ * same thing in JSON, so a title containing "</script>" cannot end the block.
+ */
+const ldJson = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
+
 /** Site-level structured data, present on every page. */
 const baseJsonLd = {
   '@context': 'https://schema.org',
@@ -55,7 +61,7 @@ const baseJsonLd = {
   inLanguage: SITE.lang,
   potentialAction: {
     '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/search?q={q}` },
+    target: { '@type': 'EntryPoint', urlTemplate: `${SITE.url}/search/?q={q}` },
     'query-input': 'required name=q',
   },
 };
@@ -106,9 +112,9 @@ const baseJsonLd = {
     <!-- Pages can inject extra <head> content here (e.g. per-post scoped CSS) -->
     <slot name="head" />
 
-    <script type="application/ld+json" set:html={JSON.stringify(baseJsonLd)} />
+    <script type="application/ld+json" set:html={ldJson(baseJsonLd)} />
     {jsonLd.map((obj) => (
-      <script type="application/ld+json" set:html={JSON.stringify(obj)} />
+      <script type="application/ld+json" set:html={ldJson(obj)} />
     ))}
 
     <!-- THEME BOOT. Must run before first paint or the page flashes the wrong

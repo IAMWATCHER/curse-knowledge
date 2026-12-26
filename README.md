@@ -15,7 +15,8 @@ npm run dev     # http://localhost:4321
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the built site locally |
-| `npm run lint` | ESLint |
+| `npm run admin` | Posting tool, on this computer only |
+| `npm run check` | Type-check the API |
 
 Requires Node 22 or newer (pinned in `.nvmrc` and `package.json`).
 
@@ -47,8 +48,9 @@ deliberately, so a typo can never ship a miscategorised post.
 `draft: true` excludes a post from the build entirely. A `publishedAt` date in
 the future does the same until the next build after that date.
 
-**Strip EXIF from any photo you took before committing it.** Phone images
-carry GPS coordinates.
+Easier: run `npm run admin` and write the post there. It also strips hidden data
+(GPS position, camera serial number) from photos. If you add an image by hand,
+**strip its EXIF first**.
 
 ## Where things live
 
@@ -59,7 +61,9 @@ carry GPS coordinates.
 | `src/styles/global.css` | Theme tokens for all three modes |
 | `src/lib/posts.ts` | Post queries, date helpers, CSS sanitiser |
 | `src/lib/globalStats.ts` | Modelled figures for the homepage scan panel |
-| `src/components/` | Nav, footer, cards, the three homepage effects |
+| `src/components/` | Nav, footer, cards, homepage effects |
+| `src/components/home-intro/` | The six homepage intros |
+| `worker/` | The reactions and feedback API |
 | `src/pages/` | Routes |
 | `src/content/posts/` | The posts themselves |
 
@@ -77,19 +81,20 @@ pairing is verified against WCAG AA.
 
 ## Deploying
 
-Pushing to `main` triggers a Cloudflare Pages build. Settings:
+Pushing to `main` triggers a Cloudflare Workers build. Settings are in
+`wrangler.jsonc`, plus:
 
 | Field | Value |
 | --- | --- |
 | Build command | `npm run build` |
-| Output directory | `dist` |
 | Node version | 22 |
 
 A failed build leaves the previous version live. Roll back from the
 Cloudflare dashboard under Deployments.
 
-**After attaching a custom domain**, change `url` in `src/config/site.ts` and
-the sitemap line in `public/robots.txt`. Canonical tags, the sitemap and the
+**After attaching a custom domain**, change `url` in `src/config/site.ts`, the
+sitemap line in `public/robots.txt`, and add the domain to `SITE_ORIGIN` in
+`wrangler.jsonc` or reactions and feedback will be refused. Canonical tags, the sitemap and the
 RSS feed all derive from that one value.
 
 ## Per-post custom CSS

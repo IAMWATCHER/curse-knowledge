@@ -169,7 +169,9 @@ const breadcrumbs = {
 
     <!-- Author HTML and Markdown render here, inside the .post-body sandbox. -->
     <div class="post-body text-base sm:text-lg">
+      <Fragment set:html={'<!--post:start-->'} />
       <Content />
+      <Fragment set:html={'<!--post:end-->'} />
     </div>
 
     {

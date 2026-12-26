@@ -35,6 +35,7 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, readdir, mkdir, stat, rename } from 'node:fs/promises';
 import { join, extname, basename, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
 import sharp from 'sharp';
 import { sanitizePostCss } from '../../src/lib/sanitize-css.mjs';
 
@@ -120,7 +121,7 @@ function parseFrontmatter(fm) {
     const key = m[1];
     let value = m[2];
 
-    if (value === '|' || value === '|-') {
+    if (/^\|2?-?$/.test(value)) {
       // Block scalar: take the following indented lines.
       const block = [];
       let j = i + 1;
@@ -141,7 +142,7 @@ function parseFrontmatter(fm) {
       data[key] = value
         .slice(1, -1)
         .split(',')
-        .map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
+        .map((s) => s.trim().replace(/^['"]|['"]$/g, '').replace(/''/g, "'"))
         .filter(Boolean);
       continue;
     }
@@ -156,8 +157,8 @@ function parseFrontmatter(fm) {
   return data;
 }
 
-/** YAML single-quoted scalar: the only escape inside is a doubled quote. */
-const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+/** YAML single-quoted scalar, on one line. The only escape is a doubled quote. */
+const q = (s) => `'${String(s).replace(/\s*[\r\n]+\s*/g, ' ').replace(/'/g, "''")}'`;
 
 function buildFrontmatter(d) {
   const out = [];
@@ -174,7 +175,9 @@ function buildFrontmatter(d) {
   if (d.animation) out.push(`animation: ${q(d.animation)}`);
   if (d.draft) out.push('draft: true');
   if (d.customCss && d.customCss.trim()) {
-    out.push('customCss: |');
+    // "|2" states the indent. With a bare "|", YAML guesses it from the first
+    // line, and CSS that starts with a space would break the build.
+    out.push('customCss: |2');
     for (const line of d.customCss.replace(/\r\n/g, '\n').split('\n')) {
       out.push(`  ${line}`);
     }
@@ -187,6 +190,11 @@ function buildFrontmatter(d) {
  * a mistake surfaces here rather than as a failed build or, worse, a
  * failed deploy.
  * ------------------------------------------------------------------ */
+const realDate = (s) => {
+  const t = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === s;
+};
+
 function validate(d, categories, animations) {
   const errors = [];
   const title = (d.title ?? '').trim();
@@ -207,6 +215,7 @@ function validate(d, categories, animations) {
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.publishedAt ?? ''))
     errors.push('Publish date must look like 2026-12-24.');
+  else if (!realDate(d.publishedAt)) errors.push(`${d.publishedAt} is not a real date.`);
 
   if (!(d.body ?? '').trim()) errors.push('The post has no body.');
 
@@ -220,11 +229,16 @@ function validate(d, categories, animations) {
  * Request helpers
  * ------------------------------------------------------------------ */
 
-function send(res, status, body, type = 'application/json; charset=utf-8') {
+function send(res, status, body, type = 'application/json; charset=utf-8', extra = {}) {
   res.writeHead(status, {
     'Content-Type': type,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    // No other website may show this tool in a frame or read its answers.
+    'X-Frame-Options': 'DENY',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Referrer-Policy': 'no-referrer',
+    ...extra,
   });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
@@ -294,6 +308,15 @@ async function listPosts() {
   return posts;
 }
 
+/** JPEG, PNG, GIF or WebP, judged by content rather than by filename. */
+function imageKind(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (/^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) return 'gif';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
 /** Refuse any path that would land outside the posts directory. */
 function postPath(slug) {
   if (!SLUG_RE.test(slug)) throw new Error('bad slug');
@@ -319,8 +342,18 @@ const server = createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      const html = await readFile(join(HERE, 'ui.html'));
-      return send(res, 200, html, 'text/html; charset=utf-8');
+      // The preview shows raw HTML from the post. This policy lets only the
+      // tool's own script run, so pasted text cannot act as code here, and it
+      // blocks outside images, which would show this computer's address to
+      // whoever hosts them.
+      const nonce = randomBytes(16).toString('base64');
+      const page = await readFile(join(HERE, 'ui.html'), 'utf8');
+      const html = page.replace('<script type="module">', `<script type="module" nonce="${nonce}">`);
+      return send(res, 200, html, 'text/html; charset=utf-8', {
+        'Content-Security-Policy':
+          `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; ` +
+          `img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/bootstrap') {
@@ -362,14 +395,25 @@ const server = createServer(async (req, res) => {
       // Recording an update is the author's call, not automatic: a typo fix
       // should not tell every reader the piece has changed.
       if (d.markUpdated) {
-        d.updatedAt = new Date().toISOString().slice(0, 10);
+        // Never earlier than the publish date, which can happen just after midnight.
+        const today = new Date().toISOString().slice(0, 10);
+        d.updatedAt = today < d.publishedAt ? d.publishedAt : today;
       } else if (!d.keepUpdatedAt) {
         delete d.updatedAt;
       }
 
       const body = d.body.replace(/\r\n/g, '\n').trim();
       await writeFile(target, `---\n${buildFrontmatter(d)}\n---\n\n${body}\n`, 'utf8');
-      return send(res, 200, { ok: true, slug: d.slug, path: relative(ROOT, target) });
+      const waits = !d.draft && Date.parse(`${d.publishedAt}T00:00:00Z`) > Date.now();
+      return send(res, 200, {
+        ok: true,
+        slug: d.slug,
+        path: relative(ROOT, target),
+        updatedAt: d.updatedAt ?? '',
+        note: waits
+          ? `The date ${d.publishedAt} has not started yet (dates run on UTC), so this post stays hidden until you build again after that. For it to appear now, use an earlier date.`
+          : '',
+      });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/delete') {
@@ -384,8 +428,23 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/image') {
-      const original = String(req.headers['x-filename'] ?? 'image');
+      let original = 'image';
+      try {
+        original = decodeURIComponent(String(req.headers['x-filename'] ?? 'image'));
+      } catch {
+        /* keep the default name */
+      }
       const bytes = await readBody(req, MAX_IMAGE_BYTES);
+
+      // Decided from the file's own first bytes, before any decoder sees it.
+      // AVIF, HEIC, SVG and TIFF are refused: their decoders are where serious
+      // image exploits keep turning up, and a blog does not need them.
+      if (!imageKind(bytes)) {
+        return send(res, 400, {
+          ok: false,
+          errors: ['Use a JPG, PNG, WebP or GIF. For any other type, take a screenshot of it first.'],
+        });
+      }
 
       const stem =
         basename(original, extname(original))
@@ -400,7 +459,6 @@ const server = createServer(async (req, res) => {
 
       const isPng = meta.format === 'png';
       const ext = isPng ? '.png' : '.jpg';
-      const name = `${stem}${ext}`;
 
       // sharp drops EXIF unless withMetadata() is called, so simply passing the
       // image through strips GPS coordinates, camera serial numbers and
@@ -414,9 +472,17 @@ const server = createServer(async (req, res) => {
         : pipeline.jpeg({ quality: 82, mozjpeg: true });
 
       await mkdir(IMAGES_DIR, { recursive: true });
-      const outPath = join(IMAGES_DIR, name);
       const out = await pipeline.toBuffer();
-      await writeFile(outPath, out);
+
+      // Another post may already use this filename. Add -2, -3 and so on
+      // instead of replacing its picture. The same picture twice is reused.
+      let name = `${stem}${ext}`;
+      for (let n = 2; ; n++) {
+        const taken = await readFile(join(IMAGES_DIR, name)).catch(() => null);
+        if (!taken || taken.equals(out)) break;
+        name = `${stem}-${n}${ext}`;
+      }
+      await writeFile(join(IMAGES_DIR, name), out);
 
       return send(res, 200, {
         ok: true,

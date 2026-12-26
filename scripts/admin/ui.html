@@ -221,6 +221,14 @@
       let existingUpdatedAt = '';
       let animations = [];
       let chosenAnimation = '';
+      let dirty = false;
+
+      /* Unsaved writing is easy to lose with one stray click. */
+      const okToLeave = () => !dirty || confirm('This post has changes you have not saved. Leave and lose them?');
+      addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+      document.querySelector('main, body').addEventListener('input', (e) => {
+        if (e.target.id !== 'search' && e.target.id !== 'imageFile') dirty = true;
+      });
 
       const slugify = (s) =>
         s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -350,7 +358,7 @@
           : '<li class="empty">Nothing matches.</li>';
 
         for (const b of $('posts').querySelectorAll('button.open'))
-          b.addEventListener('click', () => openPost(b.dataset.slug));
+          b.addEventListener('click', () => { if (okToLeave()) openPost(b.dataset.slug); });
         for (const b of $('posts').querySelectorAll('button.del'))
           b.addEventListener('click', () => removePost(b.dataset.del));
       }
@@ -399,6 +407,7 @@
         for (const b of document.querySelectorAll('[data-anim]'))
           b.addEventListener('click', () => {
             chosenAnimation = b.dataset.anim;
+            dirty = true;
             renderAnimations();
           });
       }
@@ -409,7 +418,7 @@
         categories = data.categories;
         animations = data.animations ?? [];
         $('category').innerHTML = categories
-          .map((c) => `<option value="${c.slug}">${c.label}</option>`)
+          .map((c) => `<option value="${esc2(c.slug)}">${esc2(c.label)}</option>`)
           .join('');
         allPosts = data.posts;
         renderList();
@@ -443,11 +452,14 @@
           : 'Untick for a typo fix that readers do not need to know about.';
         updateCounters();
         refreshPreview();
+        dirty = false;
         msg([`Editing ${slug}.md`], true);
       }
 
       function newPost() {
         editing = null;
+        dirty = false;
+        delete $('slug').dataset.touched;
         for (const id of ['title', 'slug', 'description', 'tags', 'heroImage', 'heroAlt', 'body', 'css'])
           $(id).value = '';
         $('draft').checked = true;
@@ -473,7 +485,7 @@
       $('description').addEventListener('input', updateCounters);
       $('body').addEventListener('input', refreshPreview);
       $('css').addEventListener('input', refreshPreview);
-      $('new').addEventListener('click', newPost);
+      $('new').addEventListener('click', () => { if (okToLeave()) newPost(); });
       $('search').addEventListener('input', renderList);
 
       $('uploadBtn').addEventListener('click', async () => {
@@ -484,12 +496,13 @@
         try {
           const res = await fetch('/api/image', {
             method: 'POST',
-            headers: { 'X-Filename': file.name, 'Content-Type': 'application/octet-stream' },
+            headers: { 'X-Filename': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
             body: await file.arrayBuffer(),
           });
           const data = await res.json();
           if (!data.ok) throw new Error(data.errors?.[0] ?? 'failed');
           $('heroImage').value = data.path;
+          dirty = true;
           $('imageNote').textContent =
             `Saved ${data.path} — ${data.was} → ${data.now}` +
             (data.strippedExif ? ', embedded metadata removed.' : ', no embedded metadata found.');
@@ -502,6 +515,10 @@
       });
 
       $('save').addEventListener('click', async () => {
+        const slugNow = $('slug').value.trim();
+        if (editing && slugNow !== editing && !confirm(
+          `The slug is the post's web address.\n\nSaving makes a NEW post at "${slugNow}" and leaves "${editing}" as it is, so both would be live. To move it, save, then delete the old one.\n\nMake the new post?`
+        )) return;
         $('save').disabled = true;
         const payload = {
           slug: $('slug').value.trim(),
@@ -530,8 +547,10 @@
           const data = await res.json();
           if (!data.ok) return msg(data.errors ?? ['Save failed']);
           editing = data.slug;
+          existingUpdatedAt = data.updatedAt ?? '';
+          dirty = false;
           $('save').textContent = 'Update post';
-          msg([`Written to ${data.path}`, 'Run npm run build, then commit and push to publish.'], true);
+          msg([`Written to ${data.path}`, 'Run npm run build, then commit and push to publish.', data.note].filter(Boolean), true);
           await loadPosts();
         } catch (e) {
           msg([String(e.message ?? e)]);

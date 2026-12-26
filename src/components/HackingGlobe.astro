@@ -321,8 +321,22 @@
         { passive: true }
       );
 
-      window.addEventListener('pagehide', () => {
+      // Phones reclaim graphics memory without warning. Show the still image.
+      canvasEl.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
         pause();
+        onScreen = false;
+        showFallback('graphics context lost');
+      });
+
+      // Back/Forward can bring this page back exactly as it was left, so only
+      // free the globe when the page is really being thrown away.
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) play();
+      });
+      window.addEventListener('pagehide', (e) => {
+        pause();
+        if (e.persisted) return;
         themeObserver.disconnect();
         earthGeo.dispose();
         cloudGeo.dispose();

@@ -126,8 +126,9 @@ function originAllowed(request: Request, env: Env): boolean {
  * Parse a JSON body, enforcing the size cap first.
  *
  * Content-Length is checked as a cheap early out, but it is attacker-supplied
- * and absent on chunked requests, so the decoded text is measured too. Returns
- * null on anything malformed; callers turn that into a generic 400.
+ * and absent on chunked requests, so the body is also counted as it arrives
+ * and dropped the moment it passes the cap. Returns null on anything
+ * malformed; callers turn that into a generic 400.
  */
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   const type = request.headers.get('Content-Type') ?? '';
@@ -136,13 +137,26 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
 
-  let text: string;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let received = 0;
   try {
-    text = await request.text();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
   } catch {
     return null;
   }
-  if (text.length > MAX_BODY_BYTES) return null;
 
   try {
     const parsed: unknown = JSON.parse(text);

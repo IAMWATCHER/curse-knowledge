@@ -28,28 +28,28 @@ export const SITE = {
 
 /** Primary navigation, used by both desktop nav and mobile overlay. */
 export const NAV_LINKS = [
-  { href: '/about', label: 'ABOUT_ME' },
-  { href: '/contact', label: 'CONTACT_ME' },
-  { href: '/disclaimer', label: 'DISCLAIMER' },
-  { href: '/privacy', label: 'PRIVACY_POLICY' },
+  { href: '/about/', label: 'ABOUT_ME' },
+  { href: '/contact/', label: 'CONTACT_ME' },
+  { href: '/disclaimer/', label: 'DISCLAIMER' },
+  { href: '/privacy/', label: 'PRIVACY_POLICY' },
 ] as const;
 
 export const FOOTER_LINKS = {
   directory: [
     { href: '/', label: 'Initialization (Home)' },
-    { href: '/about', label: 'Operative Profile (About)' },
-    { href: '/archive', label: 'Knowledge Base (Blog)' },
-    { href: '/search', label: 'Query Archive (Search)' },
+    { href: '/about/', label: 'Operative Profile (About)' },
+    { href: '/archive/', label: 'Knowledge Base (Blog)' },
+    { href: '/search/', label: 'Query Archive (Search)' },
     { href: '/sitemap-index.xml', label: 'Global Sitemap' },
   ],
   legal: [
-    { href: '/privacy', label: 'Privacy Policy' },
-    { href: '/terms', label: 'Terms of Service' },
-    { href: '/disclaimer', label: 'Legal Disclaimer' },
-    { href: '/cookies', label: 'Cookie Matrix' },
+    { href: '/privacy/', label: 'Privacy Policy' },
+    { href: '/terms/', label: 'Terms of Service' },
+    { href: '/disclaimer/', label: 'Legal Disclaimer' },
+    { href: '/cookies/', label: 'Cookie Matrix' },
   ],
   comms: [
-    { href: '/contact', label: 'Encrypted Mail' },
+    { href: '/contact/', label: 'Encrypted Mail' },
     { href: '/rss.xml', label: 'RSS Feed' },
   ],
 } as const;
